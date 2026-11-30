@@ -1,14 +1,31 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../core/settings/app_settings_provider.dart';
 import '../../domain/models/notification_item.dart';
 
 final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
   return NotificationRepository(apiClient: ref.read(apiClientProvider));
 });
 
-final notificationsProvider = FutureProvider<List<NotificationItem>>((ref) {
-  return ref.read(notificationRepositoryProvider).getNotifications();
+final notificationsProvider = FutureProvider<List<NotificationItem>>((
+  ref,
+) async {
+  final settings = ref.watch(appSettingsProvider);
+  final notifications = await ref
+      .read(notificationRepositoryProvider)
+      .getNotifications();
+  return notifications.where((notification) {
+    if (notification.type == 'appointment' &&
+        !settings.appointmentRemindersEnabled) {
+      return false;
+    }
+    if (notification.type == 'prescription' &&
+        !settings.prescriptionRemindersEnabled) {
+      return false;
+    }
+    return true;
+  }).toList();
 });
 
 class NotificationRepository {

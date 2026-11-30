@@ -37,6 +37,7 @@ import '../../features/profile/presentation/screens/help_center_screen.dart';
 import '../../features/profile/presentation/screens/about_screen.dart';
 import '../../features/assistant/presentation/screens/voice_chat_screen.dart';
 import '../../features/routine/presentation/screens/routine_screen.dart';
+import '../../features/routine/presentation/screens/product_scanner_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import 'app_shell.dart';
 import 'route_names.dart';
@@ -145,6 +146,11 @@ class AppRouter {
           path: RouteNames.routine,
           name: 'routine',
           builder: (context, state) => const RoutineScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.productScanner,
+          name: 'product-scanner',
+          builder: (context, state) => const ProductScannerScreen(),
         ),
         GoRoute(
           path: '/membership/plans',

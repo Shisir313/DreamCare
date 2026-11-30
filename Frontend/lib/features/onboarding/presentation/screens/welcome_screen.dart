@@ -37,7 +37,7 @@ class WelcomeScreen extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.xl),
                       // Title
                       Text(
-                        'Welcome to DermaCare',
+                        'Welcome to Dreamcare',
                         style: theme.textTheme.headlineLarge,
                         textAlign: TextAlign.center,
                       ),

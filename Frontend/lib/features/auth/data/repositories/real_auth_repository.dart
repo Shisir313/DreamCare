@@ -4,6 +4,7 @@ import '../../../../core/errors/failure_simple.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/utils/constants.dart';
 import '../../../../core/utils/result.dart';
+import '../../../../core/utils/validators.dart';
 import '../../domain/models/auth_tokens_simple.dart';
 import '../../domain/models/login_request_simple.dart';
 import '../../domain/models/user_simple.dart';
@@ -30,11 +31,14 @@ class RealAuthRepository implements AuthRepository {
   @override
   Future<Result<(User, AuthTokens)>> login(LoginRequest request) async {
     try {
+      final identifier = request.phone.contains('@')
+          ? request.phone.trim()
+          : Validators.cleanPhone(request.phone);
       final response = await _dio.post(
         '/auth/login/',
         data: {
-          'phone': request.phone,
-          'email': request.phone.contains('@') ? request.phone : '',
+          'phone': identifier,
+          'email': identifier.contains('@') ? identifier : '',
           'password': request.password,
         },
       );
@@ -141,7 +145,7 @@ class RealAuthRepository implements AuthRepository {
       final data = response.data as Map<String, dynamic>;
       final tokens = AuthTokens(
         accessToken: data['access']?.toString() ?? '',
-        refreshToken: refreshToken,
+        refreshToken: data['refresh']?.toString() ?? refreshToken,
         expiresAt: DateTime.now().add(const Duration(hours: 24)),
       );
       return Result.success(tokens);
@@ -312,15 +316,23 @@ class RealAuthRepository implements AuthRepository {
 
     if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.receiveTimeout) {
-      return const Failure(
-        message: 'Connection timed out. Please check if backend is running.',
+      return Failure(
+        message:
+            'Connection timed out at ${ApiConstants.baseUrl}. Please check if the backend is running and accessible.',
         code: 'timeout',
       );
     }
 
     if (e.type == DioExceptionType.connectionError) {
-      return const Failure(
-        message: 'Cannot connect to backend server at http://127.0.0.1:8000/. Ensure backend is running.',
+      final localApi =
+          ApiConstants.baseUrl.startsWith('http://127.0.0.1:') ||
+          ApiConstants.baseUrl.startsWith('http://localhost:');
+      final setupHint = localApi
+          ? ' Start the backend and launch Android with run_frontend.bat to restore USB forwarding.'
+          : ' Check your internet connection and try again.';
+      return Failure(
+        message:
+            'Cannot connect to ${ApiConstants.baseUrl}.$setupHint',
         code: 'connection_error',
       );
     }

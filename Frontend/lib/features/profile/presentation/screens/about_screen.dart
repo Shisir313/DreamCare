@@ -12,7 +12,7 @@ class AboutScreen extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('About DermaCare')),
+      appBar: AppBar(title: const Text('About Dreamcare')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
@@ -24,7 +24,7 @@ class AboutScreen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'DermaCare',
+              'Dreamcare',
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -46,7 +46,7 @@ class AboutScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
 
             Text(
-              'DermaCare is Nepal\'s premier skincare and dermatology app, connecting you with expert dermatologists and providing comprehensive skin health management tools.',
+              'Dreamcare is Nepal\'s premier skincare and dermatology app, connecting you with expert dermatologists and providing comprehensive skin health management tools.',
               style: theme.textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),

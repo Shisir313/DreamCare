@@ -46,7 +46,7 @@ class OnboardingCompleteScreen extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.md),
                       // Message
                       Text(
-                        'Your personalized skincare journey starts now. We\'ve tailored DermaCare to your unique needs.',
+                        'Your personalized skincare journey starts now. We\'ve tailored Dreamcare to your unique needs.',
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),

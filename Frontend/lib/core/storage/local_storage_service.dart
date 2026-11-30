@@ -14,11 +14,22 @@ class LocalStorageService {
   LocalStorageService(this._prefs) : _inMemoryMap = null;
 
   LocalStorageService.inMemory()
-      : _prefs = null,
-        _inMemoryMap = <String, Object>{};
+    : _prefs = null,
+      _inMemoryMap = <String, Object>{};
 
   final SharedPreferences? _prefs;
   final Map<String, Object>? _inMemoryMap;
+
+  bool? readBool(String key) {
+    if (_prefs != null) return _prefs.getBool(key);
+    return _inMemoryMap?[key] as bool?;
+  }
+
+  Future<bool> writeBool(String key, bool value) async {
+    if (_prefs != null) return _prefs.setBool(key, value);
+    _inMemoryMap?[key] = value;
+    return true;
+  }
 
   // Theme mode
   Future<bool> setDarkMode(bool isDark) async {
@@ -58,8 +69,10 @@ class LocalStorageService {
     required DateTime timestamp,
   }) async {
     if (_prefs != null) {
-      final success1 =
-          await _prefs.setBool(StorageKeys.privacyConsentGiven, given);
+      final success1 = await _prefs.setBool(
+        StorageKeys.privacyConsentGiven,
+        given,
+      );
       final success2 = await _prefs.setString(
         StorageKeys.privacyConsentTimestamp,
         timestamp.toIso8601String(),
@@ -67,8 +80,8 @@ class LocalStorageService {
       return success1 && success2;
     }
     _inMemoryMap?[StorageKeys.privacyConsentGiven] = given;
-    _inMemoryMap?[StorageKeys.privacyConsentTimestamp] =
-        timestamp.toIso8601String();
+    _inMemoryMap?[StorageKeys.privacyConsentTimestamp] = timestamp
+        .toIso8601String();
     return true;
   }
 

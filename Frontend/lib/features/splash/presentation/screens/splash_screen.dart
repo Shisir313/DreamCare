@@ -1,7 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../../core/routing/route_names.dart';
+import '../../../../core/storage/local_storage_service.dart';
+import '../../../../core/utils/result.dart';
+import '../../../auth/presentation/providers/auth_provider_simple.dart';
 
 /// Aesthetic animated splash screen with the official DermaCare luxury logo
 class SplashScreen extends ConsumerStatefulWidget {
@@ -15,6 +22,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _progressController;
   bool _hasNavigated = false;
+  bool _isRestoringSession = true;
+  String? _restoreError;
 
   @override
   void initState() {
@@ -24,13 +33,40 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       duration: const Duration(milliseconds: 1800),
     )..forward();
 
-    // No automatic timer: strictly waits until the user taps anywhere to continue
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_restoreSession());
+    });
+  }
+
+  Future<void> _restoreSession() async {
+    final result = await ref.read(authProvider.notifier).restoreSession();
+    if (!mounted) return;
+
+    switch (result) {
+      case Success(value: true):
+        _hasNavigated = true;
+        final user = ref.read(authProvider).user;
+        final localOnboarded =
+            ref.read(localStorageServiceProvider).isOnboardingComplete();
+        context.go(
+          (user?.isOnboarded == true || localOnboarded)
+              ? RouteNames.home
+              : RouteNames.onboardingWelcome,
+        );
+      case Success(value: false):
+        setState(() => _isRestoringSession = false);
+      case Error(failure: final failure):
+        setState(() {
+          _isRestoringSession = false;
+          _restoreError = failure.message;
+        });
+    }
   }
 
   void _navigateToLogin() {
-    if (_hasNavigated || !mounted) return;
+    if (_hasNavigated || _isRestoringSession || !mounted) return;
     _hasNavigated = true;
-    context.go('/login');
+    context.go(RouteNames.login);
   }
 
   @override
@@ -185,7 +221,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      'Tap anywhere to continue',
+                                      _isRestoringSession
+                                          ? 'Checking saved session...'
+                                          : _restoreError != null
+                                          ? 'Could not restore session. Tap to log in.'
+                                          : 'Tap anywhere to continue',
                                       style: theme.textTheme.bodyMedium
                                           ?.copyWith(
                                             color: isDark

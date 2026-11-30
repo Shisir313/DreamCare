@@ -182,7 +182,7 @@ class ProfileScreen extends ConsumerWidget {
 
                   // App Version
                   Text(
-                    'DermaCare v1.0.0',
+                    'Dreamcare v1.0.0',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

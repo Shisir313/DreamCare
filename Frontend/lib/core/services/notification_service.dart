@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -13,6 +14,10 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _isInitialized = false;
+  bool _notificationsEnabled = true;
+  bool _waterRemindersRequested = false;
+
+  bool get notificationsEnabled => _notificationsEnabled;
 
   Future<void> initialize() async {
     if (_isInitialized) return;
@@ -32,7 +37,7 @@ class NotificationService {
       requestSoundPermission: true,
     );
     const windowsSettings = WindowsInitializationSettings(
-      appName: 'DermaCare',
+      appName: 'Dreamcare',
       appUserModelId: 'Com.DermaCare.DermaCare',
       guid: 'e712ba23-19ec-4b99-b1ec-13dcb16e5e30',
     );
@@ -49,12 +54,24 @@ class NotificationService {
     );
 
     if (initialized != true) {
-      print('Failed to initialize notifications');
+      debugPrint('Failed to initialize notifications');
     }
 
     // Request permissions
     await _requestPermissions();
     _isInitialized = true;
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    _notificationsEnabled = enabled;
+    if (enabled) {
+      await initialize();
+      if (_waterRemindersRequested) await scheduleWaterReminders();
+    } else {
+      final resumeWaterReminders = _waterRemindersRequested;
+      await _cancelAllNotifications();
+      _waterRemindersRequested = resumeWaterReminders;
+    }
   }
 
   Future<void> _requestPermissions() async {
@@ -73,12 +90,14 @@ class NotificationService {
 
   void _onNotificationTap(NotificationResponse response) {
     // Handle notification tap - navigate to water tracking screen
-    print('Notification tapped: ${response.payload}');
+    debugPrint('Notification tapped: ${response.payload}');
   }
 
   // Schedule daily water reminders (every 2 hours from 9 AM to 9 PM)
   Future<void> scheduleWaterReminders() async {
-    await cancelAllReminders();
+    _waterRemindersRequested = true;
+    if (!_notificationsEnabled) return;
+    await _cancelAllNotifications();
 
     for (var i = 0; i < _reminderHours.length; i++) {
       await _scheduleDailyNotification(
@@ -127,7 +146,7 @@ class NotificationService {
       body: message,
       scheduledDate: _nextInstanceOfTime(hour, minute),
       notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
       payload: 'water_reminder',
     );
@@ -165,6 +184,7 @@ class NotificationService {
 
   // Show immediate notification (when glass is completed)
   Future<void> showGlassCompletedNotification(int glassNumber) async {
+    if (!_notificationsEnabled) return;
     const androidDetails = AndroidNotificationDetails(
       'water_achievement',
       'Water Achievements',
@@ -191,6 +211,7 @@ class NotificationService {
   }
 
   Future<void> showGoalReachedNotification(int dailyGoal) async {
+    if (!_notificationsEnabled) return;
     const androidDetails = AndroidNotificationDetails(
       'water_achievement',
       'Water Achievements',
@@ -218,6 +239,11 @@ class NotificationService {
   }
 
   Future<void> cancelAllReminders() async {
+    _waterRemindersRequested = false;
+    await _cancelAllNotifications();
+  }
+
+  Future<void> _cancelAllNotifications() async {
     for (var id = 0; id < _reminderHours.length; id++) {
       await _notifications.cancel(id: id);
     }

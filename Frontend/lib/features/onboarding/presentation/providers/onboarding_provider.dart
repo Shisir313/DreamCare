@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/local_storage_service.dart';
+import '../../../auth/presentation/providers/auth_provider_simple.dart';
 import '../../domain/models/hydration_profile.dart';
 import '../../domain/models/lifestyle_profile.dart';
 import '../../domain/models/onboarding_data.dart';
@@ -94,6 +95,7 @@ class Onboarding extends _$Onboarding {
     // Save onboarding completion to local storage
     final localStorage = ref.read(localStorageServiceProvider);
     await localStorage.setOnboardingComplete(true);
+    ref.read(authProvider.notifier).markOnboarded();
 
     // Save privacy consent
     await localStorage.setPrivacyConsent(
@@ -109,6 +111,7 @@ class Onboarding extends _$Onboarding {
   Future<void> completeOnboarding() async {
     final localStorage = ref.read(localStorageServiceProvider);
     await localStorage.setOnboardingComplete(true);
+    ref.read(authProvider.notifier).markOnboarded();
     state = const OnboardingData();
   }
 

@@ -29,6 +29,7 @@ class RouteNames {
 
   // Routine
   static const String routine = '/routine';
+  static const String productScanner = '/routine/scan';
   static const String routineDetail = '/routine/:routineId';
   static const String routineProductDetail = '/routine/product/:productId';
 

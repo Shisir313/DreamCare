@@ -39,6 +39,9 @@ class SkinProfileView(APIView):
         serializer = SkinProfileSerializer(profile, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        if not request.user.is_onboarded:
+            request.user.is_onboarded = True
+            request.user.save(update_fields=["is_onboarded"])
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -81,6 +84,9 @@ class LifestyleProfileView(APIView):
         serializer = LifestyleProfileSerializer(profile, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        if not request.user.is_onboarded:
+            request.user.is_onboarded = True
+            request.user.save(update_fields=["is_onboarded"])
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(

@@ -288,8 +288,8 @@ class Command(BaseCommand):
                 },
             )
 
-        # Active Prescription
-        Prescription.objects.update_or_create(
+        # Active Prescription (published prescriptions are immutable, so only create if missing)
+        Prescription.objects.get_or_create(
             patient=sujana,
             dermatologist=anjali_profile,
             version=1,

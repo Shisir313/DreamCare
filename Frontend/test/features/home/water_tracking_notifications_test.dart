@@ -1,11 +1,34 @@
 import 'package:derma_care/core/network/api_client.dart';
 import 'package:derma_care/core/services/notification_service.dart';
+import 'package:derma_care/core/storage/local_storage_service.dart';
+import 'package:derma_care/core/utils/constants.dart';
 import 'package:derma_care/features/home/presentation/providers/water_tracking_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('disabled app notifications suppress hydration notifications', () async {
+    final apiClient = _FakeApiClient(remindersEnabled: true);
+    final notificationService = _FakeNotificationService();
+    final storage = LocalStorageService.inMemory();
+    await storage.writeBool(StorageKeys.notificationsEnabled, false);
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(apiClient),
+        notificationServiceProvider.overrideWithValue(notificationService),
+        localStorageServiceProvider.overrideWithValue(storage),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(waterTrackingProvider.future);
+    await container.read(waterTrackingProvider.notifier).addGlass();
+
+    expect(notificationService.notificationsEnabled, isFalse);
+    expect(notificationService.glassNotifications, 0);
+  });
+
   test('hydration notifications follow the server preference', () async {
     final apiClient = _FakeApiClient();
     final notificationService = _FakeNotificationService();
@@ -35,9 +58,9 @@ void main() {
 }
 
 class _FakeApiClient extends ApiClient {
-  _FakeApiClient() : super(dio: Dio());
+  _FakeApiClient({this.remindersEnabled = false}) : super(dio: Dio());
 
-  bool remindersEnabled = false;
+  bool remindersEnabled;
   int glassesCompleted = 0;
   final List<String> timestamps = [];
 
@@ -53,9 +76,7 @@ class _FakeApiClient extends ApiClient {
         'dailyGoal': 8,
         'timestamps': timestamps,
       },
-      '/routines/reminders/' => {
-        'water_reminders_enabled': remindersEnabled,
-      },
+      '/routines/reminders/' => {'water_reminders_enabled': remindersEnabled},
       _ => throw StateError('Unexpected GET endpoint: $path'),
     };
     return Response<T>(
@@ -93,9 +114,18 @@ class _FakeApiClient extends ApiClient {
 
 class _FakeNotificationService implements NotificationService {
   int glassNotifications = 0;
+  bool _enabled = true;
+
+  @override
+  bool get notificationsEnabled => _enabled;
 
   @override
   Future<void> initialize() async {}
+
+  @override
+  Future<void> setEnabled(bool enabled) async {
+    _enabled = enabled;
+  }
 
   @override
   Future<void> scheduleWaterReminders() async {}

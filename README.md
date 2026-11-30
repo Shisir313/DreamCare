@@ -55,17 +55,17 @@ cd Backend
 
 The development settings use SQLite by default, so no separate database setup is needed.
 
-### Frontend
-
-In another terminal:
+### Android app
 
 ```powershell
-cd Frontend
-flutter pub get
-flutter run -d windows
+run_frontend.bat
 ```
 
-You can use `flutter run -d chrome` for the web app, or `flutter run` for a connected device. The app uses `http://127.0.0.1:8000/api/v1` on Windows and web, and `http://10.0.2.2:8000/api/v1` on the Android emulator.
+Keep the backend running with `run_backend.bat`. Connect an Android phone with USB debugging enabled, run `run_frontend.bat`, and enter the device ID shown by `adb devices`. The launcher checks the backend, forwards port 8000 over USB, and starts the Android app with the correct API URL.
+
+The Android app uses `http://127.0.0.1:8000/api/v1` with USB forwarding. `10.0.2.2` is only for Android emulators. Web platform files remain in the project, but the normal launcher now starts the Android app only.
+
+After a successful login, tokens are stored securely on the device. At startup, the app validates the saved session and refreshes the access token when needed, so you do not need to sign in again while the refresh token remains valid.
 
 ## Optional Docker backend
 

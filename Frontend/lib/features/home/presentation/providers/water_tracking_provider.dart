@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../domain/models/water_tracking.dart';
 
@@ -22,7 +23,10 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
   Future<WaterTracking> build() async {
     _api = ref.read(apiClientProvider);
     _notificationService = ref.read(notificationServiceProvider);
-    await _notificationService.initialize();
+    final settings = ref.read(appSettingsProvider);
+    await _notificationService.setEnabled(
+      settings.notificationsEnabled && settings.pushNotificationsEnabled,
+    );
     final tracking = await _fetchTracking();
     final reminderResponse = await _api.get<Map<String, dynamic>>(
       '/routines/reminders/',
@@ -50,7 +54,9 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
     });
     if (updated == null) return;
 
-    if (!remindersEnabled) return;
+    if (!remindersEnabled || !_notificationService.notificationsEnabled) {
+      return;
+    }
 
     await _notificationService.showGlassCompletedNotification(
       updated.glassesCompleted,
