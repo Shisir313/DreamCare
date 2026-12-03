@@ -35,8 +35,14 @@ class _HydrationCardState extends State<HydrationCard> {
             children: [
               Icon(Icons.water_drop, color: colorScheme.primary),
               const SizedBox(width: AppSpacing.sm),
-              Text('Daily Hydration', style: theme.textTheme.titleMedium),
-              const Spacer(),
+              Expanded(
+                child: Text(
+                  'Daily Hydration',
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 '$_waterGlasses/$_goalGlasses glasses',
                 style: theme.textTheme.bodyMedium?.copyWith(

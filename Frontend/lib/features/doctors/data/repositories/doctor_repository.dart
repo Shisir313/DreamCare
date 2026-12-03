@@ -13,6 +13,7 @@ class DoctorRepository {
               baseUrl: ApiConstants.baseUrl,
               connectTimeout: ApiConstants.connectTimeout,
               receiveTimeout: ApiConstants.receiveTimeout,
+              headers: const {'ngrok-skip-browser-warning': 'true'},
             ),
           );
 

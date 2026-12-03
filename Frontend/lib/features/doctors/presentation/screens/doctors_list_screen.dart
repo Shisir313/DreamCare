@@ -15,8 +15,11 @@ class DoctorsListScreen extends StatefulWidget {
 
 class _DoctorsListScreenState extends State<DoctorsListScreen> {
   final _repository = DoctorRepository();
+  final _searchController = TextEditingController();
   DoctorSpecialty? _selectedSpecialty;
   bool _showOnlyAvailableToday = false;
+  bool _isSearching = false;
+  String _searchQuery = '';
   List<Doctor>? _doctors;
   bool _isLoading = true;
   String? _error;
@@ -25,6 +28,25 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   void initState() {
     super.initState();
     _loadDoctors();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Doctor> get _filteredDoctors {
+    final doctors = _doctors ?? const <Doctor>[];
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return doctors;
+    return doctors.where((doctor) {
+      final specialtyText =
+          (doctor.specialtyLabel ?? doctor.specialty.displayName).toLowerCase();
+      return doctor.name.toLowerCase().contains(query) ||
+          specialtyText.contains(query) ||
+          (doctor.hospital?.toLowerCase().contains(query) ?? false);
+    }).toList();
   }
 
   Future<void> _loadDoctors() async {
@@ -56,15 +78,28 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Find a Doctor'),
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Search doctor, clinic, or specialty...',
+                  border: InputBorder.none,
+                ),
+                onChanged: (value) => setState(() => _searchQuery = value),
+              )
+            : const Text('Find a Doctor'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
             onPressed: () {
-              // TODO: Add search functionality
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Search coming soon')),
-              );
+              setState(() {
+                _isSearching = !_isSearching;
+                if (!_isSearching) {
+                  _searchController.clear();
+                  _searchQuery = '';
+                }
+              });
             },
           ),
         ],
@@ -141,7 +176,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
                 ? _LoadError(message: _error!, onRetry: _loadDoctors)
-                : _doctors == null || _doctors!.isEmpty
+                : _filteredDoctors.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -169,11 +204,11 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                     onRefresh: _loadDoctors,
                     child: ListView.separated(
                       padding: const EdgeInsets.all(AppSpacing.md),
-                      itemCount: _doctors!.length,
+                      itemCount: _filteredDoctors.length,
                       separatorBuilder: (_, _) =>
                           const SizedBox(height: AppSpacing.md),
                       itemBuilder: (context, index) {
-                        final doctor = _doctors![index];
+                        final doctor = _filteredDoctors[index];
                         return _DoctorCard(
                           doctor: doctor,
                           onTap: () {

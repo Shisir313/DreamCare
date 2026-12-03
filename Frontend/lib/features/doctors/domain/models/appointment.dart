@@ -94,6 +94,8 @@ class Appointment {
     required this.status,
     required this.fee,
     this.doctor,
+    this.patientName,
+    this.patientPhone,
     this.symptoms,
     this.notes,
     this.prescriptionId,
@@ -110,6 +112,8 @@ class Appointment {
   final AppointmentStatus status;
   final int fee; // NPR
   final Doctor? doctor;
+  final String? patientName;
+  final String? patientPhone;
   final String? symptoms;
   final String? notes;
   final String? prescriptionId;

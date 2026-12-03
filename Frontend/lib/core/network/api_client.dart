@@ -18,7 +18,10 @@ class ApiClient {
               connectTimeout: ApiConstants.connectTimeout,
               receiveTimeout: ApiConstants.receiveTimeout,
               sendTimeout: ApiConstants.sendTimeout,
-              headers: const {'Content-Type': 'application/json'},
+              headers: const {
+                'Content-Type': 'application/json',
+                'ngrok-skip-browser-warning': 'true',
+              },
             ),
           ),
       _storage = storage ?? SecureStorageService();

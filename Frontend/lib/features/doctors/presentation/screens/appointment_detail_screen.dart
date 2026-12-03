@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/cards/standard_card.dart';
@@ -276,6 +277,19 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                   if (!_appointment!.isPast &&
                       _appointment!.status != AppointmentStatus.cancelled) ...[
                     const SizedBox(height: AppSpacing.xl),
+                    if (_appointment!.type == AppointmentType.video) ...[
+                      FilledButton.icon(
+                        onPressed: _isProcessing
+                            ? null
+                            : () => context.push(
+                                '/appointments/${_appointment!.id}/video',
+                                extra: _appointment,
+                              ),
+                        icon: const Icon(Icons.videocam),
+                        label: const Text('Join Video Call'),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
                     OutlinedButton(
                       onPressed: _isProcessing ? null : _reschedule,
                       child: const Text('Reschedule'),

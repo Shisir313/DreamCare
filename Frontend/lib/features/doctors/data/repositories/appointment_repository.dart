@@ -84,6 +84,34 @@ class AppointmentRepository {
       throw ApiRequestException.fromDio(error);
     }
   }
+
+  Future<Map<String, dynamic>> getVideoToken(String appointmentId) async {
+    try {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        '/consultations/appointments/${Uri.encodeComponent(appointmentId)}/video-token/',
+      );
+      return _asMap(response.data);
+    } on DioException catch (error) {
+      throw ApiRequestException.fromDio(error);
+    }
+  }
+
+  Future<void> createSlot({
+    required DateTime startTime,
+    required DateTime endTime,
+  }) async {
+    try {
+      await _apiClient.post<Map<String, dynamic>>(
+        '/consultations/slots/create/',
+        data: {
+          'start_time': startTime.toIso8601String(),
+          'end_time': endTime.toIso8601String(),
+        },
+      );
+    } on DioException catch (error) {
+      throw ApiRequestException.fromDio(error);
+    }
+  }
 }
 
 class AppointmentData {
@@ -104,6 +132,8 @@ class AppointmentData {
       status: _status(json['status']),
       fee: _integer(json['fee']),
       doctor: doctor,
+      patientName: _optionalString(json['patientName']),
+      patientPhone: _optionalString(json['patientPhone']),
       symptoms: _optionalString(json['symptoms']),
       notes: _optionalString(json['notes']),
       roomChannel: _optionalString(json['roomChannel']),

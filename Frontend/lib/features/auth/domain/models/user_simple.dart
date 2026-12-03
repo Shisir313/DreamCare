@@ -4,6 +4,7 @@ class User {
     required this.id,
     required this.phone,
     required this.name,
+    this.role = 'patient',
     this.email,
     this.dateOfBirth,
     this.profilePhotoUrl,
@@ -15,12 +16,15 @@ class User {
   final String id;
   final String phone;
   final String name;
+  final String role;
   final String? email;
   final DateTime? dateOfBirth;
   final String? profilePhotoUrl;
   final bool isOnboarded;
   final DateTime createdAt;
   final DateTime? updatedAt;
+
+  bool get isDoctor => role == 'dermatologist';
 
   /// Display name or fallback
   String get displayName => name.isNotEmpty ? name : phone;
@@ -45,6 +49,7 @@ class User {
     String? id,
     String? phone,
     String? name,
+    String? role,
     String? email,
     DateTime? dateOfBirth,
     String? profilePhotoUrl,
@@ -56,6 +61,7 @@ class User {
       id: id ?? this.id,
       phone: phone ?? this.phone,
       name: name ?? this.name,
+      role: role ?? this.role,
       email: email ?? this.email,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,

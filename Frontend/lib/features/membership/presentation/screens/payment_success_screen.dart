@@ -20,11 +20,18 @@ class PaymentSuccessScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - (AppSpacing.xl * 2),
+                ),
+                child: IntrinsicHeight(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
               Icon(Icons.check_circle, size: 96, color: colorScheme.primary),
               const SizedBox(height: AppSpacing.xl),
               Text(
@@ -84,6 +91,10 @@ class PaymentSuccessScreen extends StatelessWidget {
               ),
             ],
           ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

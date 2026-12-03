@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../data/repositories/progress_repository.dart';
 import '../../domain/models/progress_photo.dart';
+import 'weekly_check_in_screen.dart';
 
 class ProgressPhotosScreen extends ConsumerStatefulWidget {
   const ProgressPhotosScreen({super.key});
@@ -45,13 +46,36 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
     }
   }
 
+  Future<void> _openWeeklyCheckIn() async {
+    final submitted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const WeeklyCheckInScreen()),
+    );
+    if (submitted == true && mounted) {
+      await _loadPhotos();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Progress Photos')),
+      appBar: AppBar(
+        title: const Text('Progress Photos'),
+        actions: [
+          TextButton.icon(
+            onPressed: _openWeeklyCheckIn,
+            icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+            label: const Text('Check-in'),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openWeeklyCheckIn,
+        icon: const Icon(Icons.add_a_photo_outlined),
+        label: const Text('Weekly Check-in'),
+      ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null

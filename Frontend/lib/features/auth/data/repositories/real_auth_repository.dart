@@ -20,7 +20,10 @@ class RealAuthRepository implements AuthRepository {
               baseUrl: ApiConstants.baseUrl,
               connectTimeout: ApiConstants.connectTimeout,
               receiveTimeout: ApiConstants.receiveTimeout,
-              headers: {'Content-Type': 'application/json'},
+              headers: const {
+                'Content-Type': 'application/json',
+                'ngrok-skip-browser-warning': 'true',
+              },
             ),
           ),
       _secureStorage = secureStorage ?? SecureStorageService();
@@ -50,6 +53,7 @@ class RealAuthRepository implements AuthRepository {
         id: userJson['id']?.toString() ?? '',
         phone: userJson['phone']?.toString() ?? request.phone,
         name: userJson['name']?.toString() ?? '',
+        role: userJson['role']?.toString() ?? 'patient',
         email: userJson['email']?.toString(),
         dateOfBirth: userJson['date_of_birth'] != null
             ? DateTime.tryParse(userJson['date_of_birth'].toString())
@@ -174,6 +178,7 @@ class RealAuthRepository implements AuthRepository {
         id: userJson['id']?.toString() ?? '',
         phone: userJson['phone']?.toString() ?? '',
         name: userJson['name']?.toString() ?? '',
+        role: userJson['role']?.toString() ?? 'patient',
         email: userJson['email']?.toString(),
         dateOfBirth: userJson['date_of_birth'] != null
             ? DateTime.tryParse(userJson['date_of_birth'].toString())
@@ -212,6 +217,7 @@ class RealAuthRepository implements AuthRepository {
         id: userJson['id']?.toString() ?? '',
         phone: userJson['phone']?.toString() ?? '',
         name: userJson['name']?.toString() ?? '',
+        role: userJson['role']?.toString() ?? 'patient',
         email: userJson['email']?.toString(),
         dateOfBirth: userJson['date_of_birth'] != null
             ? DateTime.tryParse(userJson['date_of_birth'].toString())

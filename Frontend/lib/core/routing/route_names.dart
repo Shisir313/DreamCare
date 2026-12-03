@@ -47,6 +47,7 @@ class RouteNames {
   static const String aiAnalysisResult = '/care/ai-analysis/result/:analysisId';
 
   // Doctors & Appointments
+  static const String doctorDashboard = '/doctor/dashboard';
   static const String doctors = '/doctors';
   static const String doctorDetail = '/doctors/:doctorId';
   static const String bookAppointment = '/doctors/:doctorId/book';

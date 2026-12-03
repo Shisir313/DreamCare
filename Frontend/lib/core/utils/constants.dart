@@ -1,10 +1,6 @@
 /// App-wide constants for DermaCare
 library;
 
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart' show kIsWeb;
-
 /// Application information
 class AppInfo {
   AppInfo._();
@@ -94,11 +90,7 @@ class ApiConstants {
     if (configuredBaseUrl.isNotEmpty) {
       return configuredBaseUrl;
     }
-    if (kIsWeb) return 'http://127.0.0.1:8000/api/v1';
-    try {
-      if (Platform.isAndroid) return 'http://127.0.0.1:8000/api/v1';
-    } catch (_) {}
-    return 'http://127.0.0.1:8000/api/v1';
+    return 'https://chrome-matter-jester.ngrok-free.dev/api/v1';
   }
 
   // Timeouts

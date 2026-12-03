@@ -65,15 +65,19 @@ class _HydrationCardEnhancedState extends ConsumerState<HydrationCardEnhanced> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '💧 Daily Hydration',
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: Text(
+                        '💧 Daily Hydration',
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
                     ),
-                    if (tracking.goalReached)
+                    if (tracking.goalReached) ...[
+                      const SizedBox(width: 8),
                       Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
+                              horizontal: 10,
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
@@ -92,6 +96,7 @@ class _HydrationCardEnhancedState extends ConsumerState<HydrationCardEnhanced> {
                           .animate()
                           .scale(duration: 600.ms, curve: Curves.elasticOut)
                           .shimmer(delay: 600.ms, duration: 1000.ms),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 24),

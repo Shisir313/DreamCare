@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -100,9 +101,20 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.share),
-            onPressed: () {
+            onPressed: () async {
+              final clinic = doctor.hospital != null
+                  ? ' • ${doctor.hospital}'
+                  : '';
+              final specialty =
+                  doctor.specialtyLabel ?? doctor.specialty.displayName;
+              final shareText =
+                  '${doctor.name} ($specialty$clinic) on Dreamcare';
+              await Clipboard.setData(ClipboardData(text: shareText));
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Share coming soon')),
+                const SnackBar(
+                  content: Text('Doctor details copied to clipboard'),
+                ),
               );
             },
           ),

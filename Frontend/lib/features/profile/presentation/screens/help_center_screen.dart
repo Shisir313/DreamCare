@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 
@@ -91,11 +92,7 @@ class HelpCenterScreen extends StatelessWidget {
               leading: const Icon(Icons.chat_outlined),
               title: const Text('Live Chat'),
               subtitle: const Text('Available 9 AM - 6 PM NPT'),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Live chat coming soon')),
-                );
-              },
+              onTap: () => context.push('/assistant/chat'),
             ),
           ),
         ],

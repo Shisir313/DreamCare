@@ -49,7 +49,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         final localOnboarded =
             ref.read(localStorageServiceProvider).isOnboardingComplete();
         context.go(
-          (user?.isOnboarded == true || localOnboarded)
+          user?.isDoctor == true
+              ? RouteNames.doctorDashboard
+              : (user?.isOnboarded == true || localOnboarded)
               ? RouteNames.home
               : RouteNames.onboardingWelcome,
         );
@@ -220,21 +222,24 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      _isRestoringSession
-                                          ? 'Checking saved session...'
-                                          : _restoreError != null
-                                          ? 'Could not restore session. Tap to log in.'
-                                          : 'Tap anywhere to continue',
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: isDark
-                                                ? const Color(0xFF6FC2A5)
-                                                : colorScheme.primary,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 13,
-                                            letterSpacing: 0.4,
-                                          ),
+                                    Flexible(
+                                      child: Text(
+                                        _isRestoringSession
+                                            ? 'Checking saved session...'
+                                            : _restoreError != null
+                                            ? 'Could not restore session. Tap to log in.'
+                                            : 'Tap anywhere to continue',
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color: isDark
+                                                  ? const Color(0xFF6FC2A5)
+                                                  : colorScheme.primary,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
+                                              letterSpacing: 0.4,
+                                            ),
+                                      ),
                                     ),
                                     const SizedBox(width: 6),
                                     Icon(

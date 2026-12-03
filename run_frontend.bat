@@ -16,9 +16,17 @@ echo.
 echo Connected Android devices:
 call adb devices
 echo.
-set /p device_id="Enter the Android device ID shown above: "
+set "device_id="
+set /p device_id="Enter the Android device ID (or press Enter to auto-select): "
+if defined device_id (
+    for /f "tokens=1" %%i in ("%device_id%") do set "device_id=%%i"
+) else (
+    for /f "skip=1 tokens=1,2" %%a in ('adb devices') do (
+        if "%%b"=="device" if not defined device_id set "device_id=%%a"
+    )
+)
 if not defined device_id (
-    echo No Android device ID entered.
+    echo No connected Android device found.
     pause
     exit /b 1
 )
@@ -34,6 +42,6 @@ if errorlevel 1 (
 echo Setting up USB backend forwarding (if backend is running)...
 call adb -s "%device_id%" reverse tcp:8000 tcp:8000 >nul 2>nul
 
-echo Launching DermaCare on %device_id%...
-call flutter run -d "%device_id%" --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+echo Launching Dreamcare on %device_id%...
+call flutter run -d "%device_id%"
 pause

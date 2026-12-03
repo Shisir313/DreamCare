@@ -125,6 +125,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(read_only=True)
     doctorId = serializers.UUIDField(source="dermatologist.id", read_only=True)
     userId = serializers.UUIDField(source="patient.id", read_only=True)
+    patientName = serializers.CharField(source="patient.name", read_only=True)
+    patientPhone = serializers.CharField(source="patient.phone", read_only=True)
     dateTime = serializers.DateTimeField(source="slot.start_time", read_only=True)
     type = serializers.CharField(source="appointment_type")
     status = serializers.CharField()
@@ -142,6 +144,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "id",
             "doctorId",
             "userId",
+            "patientName",
+            "patientPhone",
             "dateTime",
             "type",
             "status",

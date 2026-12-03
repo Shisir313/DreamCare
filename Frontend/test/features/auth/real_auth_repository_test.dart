@@ -63,7 +63,7 @@ void main() {
       );
 
       expect(result.failureOrNull?.code, 'connection_error');
-      expect(result.failureOrNull?.message, contains('run_frontend.bat'));
+      expect(result.failureOrNull?.message, contains('Cannot connect to'));
     },
   );
 }

@@ -18,8 +18,10 @@ import '../../features/doctors/presentation/screens/appointment_booking_screen.d
 import '../../features/doctors/presentation/screens/appointment_confirmation_screen.dart';
 import '../../features/doctors/presentation/screens/appointments_list_screen.dart';
 import '../../features/doctors/presentation/screens/appointment_detail_screen.dart';
+import '../../features/doctors/presentation/screens/doctor_dashboard_screen.dart';
+import '../../features/doctors/presentation/screens/video_call_screen.dart';
 import '../../features/doctors/domain/models/appointment.dart';
-import '../../features/onboarding/presentation/screens/welcome_screen.dart';
+import '../../features/onboarding/presentation/screens/registration_profile_wizard_screen.dart';
 import '../../features/onboarding/presentation/screens/skin_profile_screen.dart';
 import '../../features/onboarding/presentation/screens/lifestyle_screen.dart';
 import '../../features/onboarding/presentation/screens/hydration_screen.dart';
@@ -96,11 +98,26 @@ class AppRouter {
           ResetPasswordScreen(phone: state.extra as String?),
     ),
 
+    // Doctor Dashboard & Video Call
+    GoRoute(
+      path: RouteNames.doctorDashboard,
+      name: 'doctor-dashboard',
+      builder: (context, state) => const DoctorDashboardScreen(),
+    ),
+    GoRoute(
+      path: '/appointments/:appointmentId/video',
+      name: 'video-call',
+      builder: (context, state) => VideoCallScreen(
+        appointmentId: state.pathParameters['appointmentId']!,
+        appointment: state.extra as Appointment?,
+      ),
+    ),
+
     // Onboarding
     GoRoute(
       path: '/onboarding/welcome',
       name: 'onboarding-welcome',
-      builder: (context, state) => const WelcomeScreen(),
+      builder: (context, state) => const RegistrationProfileWizardScreen(),
     ),
     GoRoute(
       path: '/onboarding/skin-profile',

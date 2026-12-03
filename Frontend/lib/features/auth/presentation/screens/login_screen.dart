@@ -57,7 +57,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
         ref.read(authProvider.notifier).clearError();
       } else if (authState.isAuthenticated) {
-        context.go('/home');
+        context.go(
+          authState.user?.isDoctor == true ? '/doctor/dashboard' : '/home',
+        );
       }
     } finally {
       if (mounted) {
