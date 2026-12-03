@@ -1,92 +1,103 @@
-# DreamCare
+# Dreamcare
 
-DreamCare is a Flutter application with a Django REST API backend.
+**Dreamcare** is a full-stack dermatology and skincare companion mobile application built with **Flutter** and **Django REST Framework**. It connects patients with verified dermatologists while providing daily skincare routine tracking, hydration monitoring, product ingredient scanning, and weekly photo progress check-ins.
 
-## Prerequisites
+---
 
-- Python 3.12
-- Flutter with Dart 3.13.4 or newer
-- Git
-- Docker Desktop (optional, for the containerized backend services)
+## Key Features
 
-## Quick start on Windows
+### Patient Features
+- **Authentication & 5-Step Skin Profile Onboarding:** Secure JWT-based registration and login, followed by a 5-step onboarding wizard (personal details & photo, skin type & optional self-assessment, Fitzpatrick skin tone, known conditions, concerns/habits, and BMI-based hydration goal).
+- **Daily Hydration Tracker:** Interactive water intake tracking with customizable daily goals and local reminder notifications.
+- **Skincare Routine & Product Scanner:** Morning/evening routine checklists and an ingredient analyzer (via camera or gallery photo + ingredient breakdown) that flags beneficial actives and potential irritants.
+- **Progress Gallery & Weekly Check-ins:** Upload 3-angle weekly skin journal photos (**Front**, **Left side**, **Right side**) with notes.
+- **Dermatologist Consultations & Video Calls:** Browse verified dermatologists, filter/search by specialty or hospital, book video or in-person appointments, and join consultation rooms.
+- **Digital Prescriptions & Memberships:** View dermatologist-issued prescriptions and manage care plans.
 
-1. Clone the repository and open its folder:
+### Doctor & Admin Features
+- **Doctor Dashboard:** Admin-provisioned dermatologist accounts log in directly to a dedicated dashboard to view patient appointments, join video consultations, add 30-minute availability slots, and issue/publish prescriptions.
+- **Admin Panel (`/admin/`):** Full Django admin interface for managing users, verifying dermatologists, plans, and clinical records.
 
-   ```powershell
-   git clone https://github.com/Shisir313/DreamCare.git
-   cd DreamCare
-   ```
+---
 
-2. Set up the backend virtual environment and install its dependencies:
+## Tech Stack
 
-   ```powershell
-   cd Backend
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install --upgrade pip
-   .\.venv\Scripts\pip.exe install -r requirements.txt
-   cd ..
-   ```
+- **Frontend:** Flutter (Dart), Riverpod, GoRouter, Dio, `image_picker`, `flutter_local_notifications`
+- **Backend:** Python, Django 6, Django REST Framework, SimpleJWT, `drf-spectacular` (OpenAPI/Swagger), SQLite (dev) / PostgreSQL-ready (`psycopg`)
 
-3. Start the backend and frontend in separate terminals:
+---
 
-   ```bat
-   run_backend.bat
-   ```
+## Project Structure
 
-   ```bat
-   run_frontend.bat
-   ```
+```text
+DreamCare/
+├── Backend/                 # Django REST API (accounts, profiles, consultations, prescriptions, routines, etc.)
+├── Frontend/                # Flutter mobile application
+├── run_backend.bat          # Windows script to migrate, seed demo data, and start Django server
+├── run_frontend.bat         # Windows script to launch Flutter app on a connected Android device
+├── run_all.bat              # Launches both backend and frontend scripts
+└── README.md
+```
 
-   The backend script applies migrations, loads demo data, and starts the API. The frontend script fetches Flutter packages and prompts you to choose Windows Desktop, Chrome, or Android. You can also run `run_all.bat` to launch both scripts in separate windows.
+---
 
-## Manual setup
+## Setup & Running Locally
 
-### Backend
+### Prerequisites
+- Python 3.12+
+- Flutter SDK (Dart 3.13.4+)
+- Android device with USB debugging enabled (or Android Emulator)
 
-From the repository root, create the environment and install dependencies as shown above. Then start the API:
-
+### 1. Backend Setup
 ```powershell
 cd Backend
-.\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py seed_nepal_demo
-.\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\pip.exe install -r requirements.txt
+cd ..
 ```
 
-The development settings use SQLite by default, so no separate database setup is needed.
-
-### Android app
-
+Start the backend (applies migrations, seeds demo data, and starts the server at `http://127.0.0.1:8000/`):
 ```powershell
-run_frontend.bat
+.\run_backend.bat
 ```
 
-Keep the backend running with `run_backend.bat`. Connect an Android phone with USB debugging enabled, run `run_frontend.bat`, and enter the device ID shown by `adb devices`. The launcher checks the backend, forwards port 8000 over USB, and starts the Android app with the correct API URL.
-
-The Android app uses `http://127.0.0.1:8000/api/v1` with USB forwarding. `10.0.2.2` is only for Android emulators. Web platform files remain in the project, but the normal launcher now starts the Android app only.
-
-After a successful login, tokens are stored securely on the device. At startup, the app validates the saved session and refreshes the access token when needed, so you do not need to sign in again while the refresh token remains valid.
-
-## Optional Docker backend
-
-Docker Compose starts the backend with PostgreSQL and Redis, as well as MinIO:
-
+### 2. Frontend Setup
+Connect an Android device with USB debugging enabled and run:
 ```powershell
-docker compose up --build -d
-docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py seed_nepal_demo
+.\run_frontend.bat
 ```
+Press **Enter** at the device prompt to auto-select your connected Android device (or type its device ID).
 
-Run the Flutter frontend separately using the steps above. Stop the containers with:
+> **Tip (Wireless / ngrok):** To run the app on a phone without USB, expose port `8000` with `ngrok http 8000` and build/run with `--dart-define=API_BASE_URL=https://<your-ngrok-domain>/api/v1` (or set the default URL in `Frontend/lib/core/utils/constants.dart`).
 
+---
+
+## Demo Accounts (Seeded by `seed_nepal_demo`)
+
+| Role | Email / Phone | Password |
+| :--- | :--- | :--- |
+| **Admin** | `admin@dermacare.np` | `AdminPassword123!` |
+| **Patient** | `sujana@dermacare.np` (`9801234567`) | `SujanaPassword123!` |
+| **Doctor** | `dr.anjali@dermacare.np` (`9841234567`) | `DoctorPassword123!` |
+
+### Useful Backend URLs
+- **API Health Check:** `http://127.0.0.1:8000/api/v1/health/`
+- **Interactive API Docs (Swagger):** `http://127.0.0.1:8000/api/docs/`
+- **Django Admin:** `http://127.0.0.1:8000/admin/`
+
+---
+
+## Running Tests
+
+### Backend Tests
 ```powershell
-docker compose down
+cd Backend
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-## Useful URLs
-
-- API health check: <http://127.0.0.1:8000/api/v1/health/>
-- Interactive API documentation: <http://127.0.0.1:8000/api/docs/>
-- Django admin: <http://127.0.0.1:8000/admin/>
-
-See [docs/backend/ENDPOINTS.md](docs/backend/ENDPOINTS.md) for the API endpoint reference.
+### Frontend Tests
+```powershell
+cd Frontend
+flutter test
+```

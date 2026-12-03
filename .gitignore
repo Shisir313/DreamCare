@@ -1,0 +1,22 @@
+# Python / Django
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+Backend/.env
+Backend/db.sqlite3
+Backend/media/
+
+# Flutter / Dart / Android
+Frontend/.dart_tool/
+Frontend/build/
+Frontend/.flutter-plugins-dependencies
+Frontend/android/.gradle/
+Frontend/android/local.properties
+
+# IDE / Tooling
+.idea/
+.vscode/
+.kombai/
+.DS_Store
+Thumbs.db
