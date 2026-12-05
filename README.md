@@ -43,29 +43,48 @@ DreamCare/
 
 ## Setup & Running Locally
 
-### Prerequisites
-- Python 3.12+
-- Flutter SDK (Dart 3.13.4+)
-- Android device with USB debugging enabled (or Android Emulator)
+### Prerequisites (Windows + Android)
+- Windows PowerShell and Python 3.12 or newer.
+- Flutter SDK with Dart 3.13.4 or newer; add `flutter` and `dart` to `PATH`.
+- Android Studio with Android SDK Platform 37, Android SDK Platform-Tools (`adb`), and Java/JDK 17.
+- Either an Android phone with Developer options and USB debugging enabled (authorize this PC when prompted), or an Android emulator.
+- Internet access for installing dependencies and reaching the backend.
+
+Check the Android toolchain before setup:
+```powershell
+flutter doctor -v
+flutter doctor --android-licenses
+adb devices
+```
+
+The app can open without a working backend, but registration, login, and server-backed features require the Django API. The real authentication flow does not provide offline account creation or login.
 
 ### 1. Backend Setup
 ```powershell
 cd Backend
-python -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\pip.exe install -r requirements.txt
+
+# Optional: create local development settings. SQLite is the default.
+Copy-Item .env.example .env
 cd ..
 ```
 
-Start the backend (applies migrations, seeds demo data, and starts the server at `http://127.0.0.1:8000/`):
+Start the backend from the repository root:
 ```powershell
 .\run_backend.bat
+```
+The script applies database migrations, seeds the demo accounts, and starts Django on port `8000`. Keep this terminal open. The default development database is SQLite; PostgreSQL, Redis, MinIO, and Cloudinary are not required for a basic local run. The `.env.example` values are for development only; never use its insecure secret or debug settings in production, and do not commit your real `.env`.
+
+Confirm that the API is ready before launching the app:
+```powershell
+curl.exe http://127.0.0.1:8000/api/v1/health/
 ```
 
 ### Optional Cloudinary photo storage
 
-Face photos use local storage by default. To store new uploads in Cloudinary, copy the
-Cloudinary API environment variable from your Cloudinary Console into `Backend/.env`:
+Uploaded photos use private local storage by default, so Cloudinary is not needed to run locally. To store new uploads in Cloudinary, add the Cloudinary API environment variable from your Cloudinary Console to `Backend/.env`:
 
 ```dotenv
 CLOUDINARY_URL=cloudinary://<API_KEY>:<API_SECRET>@<CLOUD_NAME>
@@ -77,13 +96,25 @@ audited, short-lived photo URLs. Existing local photos stay in local storage and
 not migrated automatically. Restart the backend after adding or changing the value.
 
 ### 2. Frontend Setup
-Connect an Android device with USB debugging enabled and run:
+After the backend health check succeeds, open a second PowerShell window at the repository root, connect and authorize your Android device, then run:
 ```powershell
 .\run_frontend.bat
 ```
-Press **Enter** at the device prompt to auto-select your connected Android device (or type its device ID).
+The script runs `flutter pub get`, lists connected devices, and asks for a device ID (press **Enter** to auto-select). For a USB-connected device it sets up `adb reverse` for port `8000` and passes the local API URL to Flutter. Keep both backend and frontend terminals open.
 
-> **Tip (Wireless / ngrok):** To run the app on a phone without USB, expose port `8000` with `ngrok http 8000` and build/run with `--dart-define=API_BASE_URL=https://<your-ngrok-domain>/api/v1` (or set the default URL in `Frontend/lib/core/utils/constants.dart`).
+If you launch Flutter manually over USB, set up reverse forwarding and use the matching API URL:
+```powershell
+adb -s <device-id> reverse tcp:8000 tcp:8000
+cd Frontend
+flutter pub get
+flutter run -d <device-id> --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+```
+
+> **Wireless / ngrok:** Keep Django running, start `ngrok http 8000`, then run Flutter with `--dart-define=API_BASE_URL=https://<current-ngrok-domain>/api/v1`. Use the current HTTPS forwarding domain shown by ngrok; its address can change between sessions. Do not put an ngrok authtoken or other credentials in source code. For Wi-Fi without ngrok, use the computer's LAN IP instead of `127.0.0.1` and allow port `8000` through the computer's firewall.
+
+`run_frontend.bat` checks whether the local backend is available. If that check fails, the script can still launch Flutter, but it does not configure a local API connection; the app falls back to the default URL in `Frontend/lib/core/utils/constants.dart`, which may not be reachable. Start the backend first or provide a reachable URL with `--dart-define=API_BASE_URL=...`.
+
+Grant the app microphone, photo/media, and notification permissions when prompted if you use voice chat, photo uploads, or hydration reminders. Live video consultations also require valid Agora credentials in `Backend/.env`; the development placeholders are not production credentials. `run_all.bat` is a convenience launcher, but starting the backend first and waiting for its health check is the more reliable sequence.
 
 ---
 
