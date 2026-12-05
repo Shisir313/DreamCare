@@ -44,6 +44,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         help_text="Full legal or preferred name",
     )
+    profile_photo = models.ImageField(
+        upload_to="profile/photos/%Y/%m/",
+        blank=True,
+        help_text="Private profile photo",
+    )
     role = models.CharField(
         max_length=20,
         choices=UserRole.choices,

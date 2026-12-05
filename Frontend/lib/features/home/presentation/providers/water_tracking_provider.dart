@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../auth/presentation/providers/auth_provider_simple.dart';
 import '../../domain/models/water_tracking.dart';
 
 part 'water_tracking_provider.g.dart';
@@ -21,6 +22,13 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
 
   @override
   Future<WaterTracking> build() async {
+    final userId = ref.watch(
+      authProvider.select((authState) => authState.user?.id),
+    );
+    if (userId == null) {
+      throw StateError('Sign in to load hydration tracking.');
+    }
+
     _api = ref.read(apiClientProvider);
     _notificationService = ref.read(notificationServiceProvider);
     final settings = ref.read(appSettingsProvider);
@@ -60,12 +68,25 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
 
     await _notificationService.showGlassCompletedNotification(
       updated.glassesCompleted,
+      updated.dailyGoal,
     );
 
     // Special notification when goal reached
     if (updated.goalReached) {
       await _notificationService.showGoalReachedNotification(updated.dailyGoal);
     }
+  }
+
+  Future<void> undoLastGlass() async {
+    await _runSerialized<WaterTracking?>(() async {
+      final current = await future;
+      if (current.glassesCompleted <= 0) return null;
+
+      await _api.delete<Map<String, dynamic>>('/hydration/log/');
+      final updated = await _fetchTracking();
+      state = AsyncData(updated);
+      return updated;
+    });
   }
 
   Future<T> _runSerialized<T>(Future<T> Function() operation) {

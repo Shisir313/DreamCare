@@ -333,6 +333,31 @@ def log_water_intake(*, user, glasses: int = 1, target_date=None) -> WaterIntake
     return log
 
 
+def undo_last_water_intake(*, user, target_date=None) -> bool:
+    """Remove one glass from the user's latest water intake event for the date."""
+    if target_date is None:
+        target_date = get_local_kathmandu_date()
+
+    with transaction.atomic():
+        log = (
+            WaterIntakeLog.objects.select_for_update()
+            .filter(user=user, log_date=target_date)
+            .order_by("-logged_at", "-created_at", "-id")
+            .first()
+        )
+        if log is None:
+            return False
+
+        if log.glasses > 1:
+            log.glasses -= 1
+            log.milliliters = max(0, log.milliliters - 250)
+            log.save(update_fields=["glasses", "milliliters", "updated_at"])
+        else:
+            log.delete()
+
+    return True
+
+
 def get_daily_summary(user, target_date=None) -> dict:
     """Aggregate progress: routine steps completed and water intake for the given date."""
     if target_date is None:

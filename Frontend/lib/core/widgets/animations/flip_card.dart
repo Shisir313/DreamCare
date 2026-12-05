@@ -135,10 +135,10 @@ class _Card3DState extends State<Card3D> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onHover: (event) => _updateRotation(event, context.size!),
+      onHover: (event) => _updateRotation(event, context.size),
       onExit: (_) => _resetRotation(),
       child: Listener(
-        onPointerMove: (event) => _updateRotation(event, context.size!),
+        onPointerMove: (event) => _updateRotation(event, context.size),
         onPointerUp: (_) => _resetRotation(),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),

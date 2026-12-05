@@ -1,23 +1,63 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/network/api_client.dart';
+import '../../../../core/services/profile_photo_service.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider_simple.dart';
 
 /// Profile screen
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  final ImagePicker _imagePicker = ImagePicker();
+  bool _isChangingPhoto = false;
+
+  Future<void> _changeProfilePhoto() async {
+    if (_isChangingPhoto) return;
+    setState(() => _isChangingPhoto = true);
+    try {
+      final image = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        imageQuality: 85,
+      );
+      if (image == null || !mounted) return;
+
+      final photoUrl = await uploadProfilePhoto(
+        apiClient: ref.read(apiClientProvider),
+        image: image,
+      );
+      ref.read(authProvider.notifier).updateProfilePhoto(photoUrl);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile picture updated')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update profile picture: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isChangingPhoto = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final user = ref.watch(currentUserProvider);
-    final displayName = user?.displayName.trim() ?? '';
-    final initials = displayName.length > 1
-        ? displayName.substring(0, 2).toUpperCase()
-        : displayName.toUpperCase();
 
     return Scaffold(
       appBar: AppBar(
@@ -35,15 +75,10 @@ class ProfileScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 children: [
-                  CircleAvatar(
+                  ProfileAvatar(
+                    displayName: user.displayName,
+                    photoUrl: user.profilePhotoUrl,
                     radius: 48,
-                    backgroundColor: colorScheme.primaryContainer,
-                    child: Text(
-                      initials,
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        color: colorScheme.primary,
-                      ),
-                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
@@ -74,10 +109,26 @@ class ProfileScreen extends ConsumerWidget {
                     label: const Text('Edit Profile'),
                     onPressed: () => context.push('/profile/edit'),
                   ),
+                  const SizedBox(height: AppSpacing.sm),
+                  OutlinedButton.icon(
+                    icon: _isChangingPhoto
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.photo_camera_outlined),
+                    label: Text(
+                      _isChangingPhoto
+                          ? 'Uploading picture...'
+                          : 'Change profile picture',
+                    ),
+                    onPressed: _isChangingPhoto ? null : _changeProfilePhoto,
+                  ),
                   const SizedBox(height: AppSpacing.xl),
 
                   // Account Section
-                  _SectionTitle(title: 'Account'),
+                  const _SectionTitle(title: 'Account'),
                   _MenuTile(
                     icon: Icons.card_membership,
                     title: 'Membership',
@@ -99,7 +150,7 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.md),
 
                   // Health Data
-                  _SectionTitle(title: 'Health Data'),
+                  const _SectionTitle(title: 'Health Data'),
                   _MenuTile(
                     icon: Icons.photo_library_outlined,
                     title: 'Progress Photos',
@@ -115,7 +166,7 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.md),
 
                   // Support
-                  _SectionTitle(title: 'Support'),
+                  const _SectionTitle(title: 'Support'),
                   _MenuTile(
                     icon: Icons.help_outline,
                     title: 'Help Center',
@@ -126,7 +177,9 @@ class ProfileScreen extends ConsumerWidget {
                     title: 'Privacy Policy',
                     onTap: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Opening privacy policy...')),
+                        const SnackBar(
+                          content: Text('Comming soon...'),
+                        ),
                       );
                     },
                   ),
@@ -135,7 +188,9 @@ class ProfileScreen extends ConsumerWidget {
                     title: 'Terms of Service',
                     onTap: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Opening terms of service...')),
+                        const SnackBar(
+                          content: Text('Comming soon...'),
+                        ),
                       );
                     },
                   ),
@@ -156,7 +211,9 @@ class ProfileScreen extends ConsumerWidget {
                         context: context,
                         builder: (context) => AlertDialog(
                           title: const Text('Logout'),
-                          content: const Text('Are you sure you want to logout?'),
+                          content: const Text(
+                            'Are you sure you want to logout?',
+                          ),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context, false),

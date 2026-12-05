@@ -7,9 +7,13 @@ echo ========================================================
 cd /d "%~dp0Frontend"
 
 echo Checking the backend (optional - local login works offline)...
+set "api_base_url="
 curl.exe -fsS --max-time 3 http://127.0.0.1:8000/api/v1/health/ >nul 2>nul
 if errorlevel 1 (
     echo Backend is not running. Continuing with on-device local login.
+) else (
+    set "api_base_url=http://127.0.0.1:8000/api/v1"
+    echo Backend is available. The app will use the local API.
 )
 
 echo.
@@ -43,5 +47,9 @@ echo Setting up USB backend forwarding (if backend is running)...
 call adb -s "%device_id%" reverse tcp:8000 tcp:8000 >nul 2>nul
 
 echo Launching Dreamcare on %device_id%...
-call flutter run -d "%device_id%"
+if defined api_base_url (
+    call flutter run -d "%device_id%" --dart-define=API_BASE_URL=%api_base_url%
+) else (
+    call flutter run -d "%device_id%"
+)
 pause

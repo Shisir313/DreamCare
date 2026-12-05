@@ -1,9 +1,11 @@
 """Views for authentication, registration, profile, password, and tokens."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import FileResponse, Http404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import fields, permissions, status
 from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -20,6 +22,7 @@ from accounts.serializers import (
     LogoutRequestSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    ProfilePhotoUploadSerializer,
     RegisterRequestSerializer,
     UpdateProfileSerializer,
     UserProfileSerializer,
@@ -34,6 +37,7 @@ from accounts.services import (
     reset_password_with_token_or_code,
     verify_email_with_token,
 )
+from media_vault.services import sanitize_and_strip_exif
 
 
 @extend_schema(
@@ -211,6 +215,56 @@ class CurrentUserView(APIView):
 
         result = hard_delete_user_account(request.user)
         return Response(result, status=status.HTTP_200_OK)
+
+
+class ProfilePhotoView(APIView):
+    """Upload or stream the authenticated user's private profile photo."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    @extend_schema(
+        summary="Get Current User Profile Photo",
+        responses={(200, "image/jpeg"): bytes, 404: None},
+        tags=["Accounts"],
+    )
+    def get(self, request):
+        if not request.user.profile_photo:
+            raise Http404("Profile photo not found.")
+
+        response = FileResponse(request.user.profile_photo.open("rb"), content_type="image/jpeg")
+        response["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
+        response["Pragma"] = "no-cache"
+        return response
+
+    @extend_schema(
+        summary="Upload Current User Profile Photo",
+        request=ProfilePhotoUploadSerializer,
+        responses={200: UserProfileSerializer},
+        tags=["Accounts"],
+    )
+    def post(self, request):
+        serializer = ProfilePhotoUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            content_file, _, _ = sanitize_and_strip_exif(serializer.validated_data["file"])
+        except DjangoValidationError as exc:
+            raise ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+
+        previous_name = request.user.profile_photo.name
+        request.user.profile_photo.save(content_file.name, content_file, save=False)
+        request.user.save(update_fields=["profile_photo", "updated_at"])
+
+        if previous_name:
+            request.user.profile_photo.storage.delete(previous_name)
+
+        return Response(
+            UserProfileSerializer(request.user).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class ChangePasswordView(APIView):

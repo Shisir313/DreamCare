@@ -19,9 +19,6 @@ def register_patient(*, email: str, password: str, name: str = "", phone: str = 
     phone = phone.strip() if phone else None
     name = name.strip()
 
-    if name and User.objects.filter(name__iexact=name).exists():
-        raise ValidationError({"name": ["An account with this name already exists."]})
-
     if User.objects.filter(email=email).exists():
         raise ValidationError({"email": ["An account with this email address already exists."]})
 
@@ -243,6 +240,9 @@ def hard_delete_user_account(user: User) -> dict:
     """
     user_id = str(user.id)
     user_email = user.email
+
+    if user.profile_photo:
+        user.profile_photo.delete(save=False)
 
     # 1. Delete physical files from private media storage
     for photo in user.face_photos.all():

@@ -26,27 +26,27 @@ class HelpCenterScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           
-          _FAQItem(
+          const _FAQItem(
             question: 'How do I book an appointment?',
             answer: 'Go to Find Doctor from the home screen, select a doctor, and tap Book Appointment to choose your preferred date and time.',
           ),
-          _FAQItem(
+          const _FAQItem(
             question: 'What payment methods do you accept?',
             answer: 'We accept eSewa, Khalti, IME Pay, FonePay, and major credit/debit cards.',
           ),
-          _FAQItem(
+          const _FAQItem(
             question: 'How can I track my skin progress?',
             answer: 'Use the Photos tab to upload progress photos and the Journal tab to log daily symptoms and observations.',
           ),
-          _FAQItem(
+          const _FAQItem(
             question: 'Can I cancel my membership?',
             answer: 'Yes, you can cancel anytime from Profile > Membership. Your access continues until the end of your billing period.',
           ),
-          _FAQItem(
+          const _FAQItem(
             question: 'How do I view my prescriptions?',
             answer: 'Access all your prescriptions from the Prescriptions tab or Profile > Prescriptions.',
           ),
-          _FAQItem(
+          const _FAQItem(
             question: 'Is my data secure?',
             answer: 'Yes, we use industry-standard encryption and follow GDPR compliance to protect your health data.',
           ),

@@ -1,8 +1,12 @@
 """Integration tests for accounts authentication, registration, profile, and password reset."""
 
+import io
+
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from PIL import Image
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -81,22 +85,20 @@ def test_duplicate_registration_fails(api_client, existing_user):
 
 
 @pytest.mark.django_db
-def test_duplicate_registration_returns_name_field_error(api_client, existing_user):
+def test_registration_allows_duplicate_names(api_client, existing_user):
     response = api_client.post(
         reverse("api_v1:accounts:register"),
         {
             "email": "different@example.com",
-            "phone": "9809999999",
-            "name": "  existing user ",
+            "phone": "9802222222",
+            "name": existing_user.name,
             "password": "Password123!",
         },
         format="json",
     )
 
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.json()["error"]["details"]["name"] == [
-        "An account with this name already exists."
-    ]
+    assert response.status_code == status.HTTP_201_CREATED
+    assert User.objects.filter(name=existing_user.name).count() == 2
 
 
 @pytest.mark.django_db
@@ -212,6 +214,49 @@ def test_get_and_patch_current_user_profile(api_client, existing_user):
 
 
 @pytest.mark.django_db
+def test_authenticated_user_can_upload_and_view_private_profile_photo(api_client, existing_user):
+    photo_url = reverse("api_v1:accounts:profile_photo")
+    api_client.force_authenticate(user=existing_user)
+
+    image_buffer = io.BytesIO()
+    Image.new("RGB", (32, 32), color="blue").save(image_buffer, format="JPEG")
+    image_bytes = image_buffer.getvalue()
+
+    upload_response = api_client.post(
+        photo_url,
+        {
+            "file": SimpleUploadedFile(
+                "profile.jpg",
+                image_bytes,
+                content_type="image/jpeg",
+            )
+        },
+        format="multipart",
+    )
+    assert upload_response.status_code == status.HTTP_200_OK
+    data = upload_response.json()
+    assert data["profile_photo_url"].startswith(f"{photo_url}?v={existing_user.id}-")
+
+    existing_user.refresh_from_db()
+    saved_image = Image.open(existing_user.profile_photo.path)
+    assert len(saved_image.getexif()) == 0
+
+    stream_response = api_client.get(data["profile_photo_url"])
+    assert stream_response.status_code == status.HTTP_200_OK
+    assert stream_response["Content-Type"] == "image/jpeg"
+    streamed_image = Image.open(io.BytesIO(b"".join(stream_response.streaming_content)))
+    assert streamed_image.size == (32, 32)
+
+    another_user = User.objects.create_user(
+        email="another@example.com",
+        password="ValidPassword123!",
+    )
+    other_client = APIClient()
+    other_client.force_authenticate(user=another_user)
+    assert other_client.get(photo_url).status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.django_db
 def test_change_password(api_client, existing_user):
     login_url = reverse("api_v1:accounts:login")
     tokens = api_client.post(
@@ -240,9 +285,10 @@ def test_change_password(api_client, existing_user):
         format="json",
     )
     assert weak_password_resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert "Password must contain at least one number." in weak_password_resp.json()[
-        "error"
-    ]["details"]["new_password"]
+    assert (
+        "Password must contain at least one number."
+        in weak_password_resp.json()["error"]["details"]["new_password"]
+    )
 
     # Correct current password
     ok_resp = api_client.post(

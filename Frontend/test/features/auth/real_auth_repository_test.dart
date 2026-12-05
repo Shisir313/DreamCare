@@ -86,6 +86,7 @@ Future<Map<String, dynamic>> _captureLoginRequest(String identifier) async {
                 'id': 'user-id',
                 'phone': '9813135471',
                 'name': 'Test User',
+                'profile_photo_url': '/api/v1/auth/me/photo/?v=user-id-1',
               },
             },
           ),
@@ -100,5 +101,9 @@ Future<Map<String, dynamic>> _captureLoginRequest(String identifier) async {
   );
 
   expect(result.isSuccess, isTrue);
+  expect(
+    result.valueOrNull?.$1.profilePhotoUrl,
+    '/api/v1/auth/me/photo/?v=user-id-1',
+  );
   return capturedRequest!;
 }

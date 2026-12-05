@@ -135,7 +135,7 @@ class AnimatedListView extends StatelessWidget {
         physics: physics,
         shrinkWrap: shrinkWrap,
         itemCount: itemCount,
-        separatorBuilder: (context, index) => separator!,
+        separatorBuilder: (context, index) => separator,
         itemBuilder: (context, index) {
           return itemBuilder(context, index)
               .animate()

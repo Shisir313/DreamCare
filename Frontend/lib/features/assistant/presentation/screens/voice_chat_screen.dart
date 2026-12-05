@@ -13,6 +13,8 @@ class VoiceChatScreen extends StatefulWidget {
 
 class _VoiceChatScreenState extends State<VoiceChatScreen>
     with TickerProviderStateMixin {
+  static const _responseSpeechDelay = Duration(milliseconds: 600);
+
   final VoiceAssistantService _assistant = VoiceAssistantService();
   final List<ChatMessage> _messages = [];
   final ScrollController _scrollController = ScrollController();
@@ -21,6 +23,7 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
 
   DermiState _dermiState = DermiState.idle;
   bool _isProcessing = false;
+  bool _isCapturingVoice = false;
   bool _isInitialized = false;
   bool _voiceEnabled = true;
 
@@ -101,12 +104,31 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
   Future<void> _startListening() async {
     if (!_isInitialized || _isProcessing) return;
 
+    if (_isCapturingVoice || _assistant.isListening) {
+      _assistant.stopListening();
+      return;
+    }
+
     setState(() {
+      _isCapturingVoice = true;
       _dermiState = DermiState.listening;
     });
 
-    final recognizedText = await _assistant.listen();
+    String? recognizedText;
+    try {
+      recognizedText = await _assistant.listen();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCapturingVoice = false;
+          if (_dermiState == DermiState.listening) {
+            _dermiState = DermiState.idle;
+          }
+        });
+      }
+    }
 
+    if (!mounted) return;
     if (recognizedText != null && recognizedText.isNotEmpty) {
       _addMessage(recognizedText, isUser: true);
       await _processUserInput(recognizedText);
@@ -149,7 +171,10 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
     _addMessage(response, isUser: false);
 
     if (_voiceEnabled) {
-      await _assistant.speak(response);
+      await Future.delayed(_responseSpeechDelay);
+      if (mounted && _voiceEnabled) {
+        await _assistant.speak(response);
+      }
     } else {
       setState(() => _dermiState = DermiState.happy);
       await Future.delayed(const Duration(milliseconds: 1200));
@@ -169,6 +194,9 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
 
   @override
   void dispose() {
+    if (_assistant.isListening) {
+      _assistant.stopListening();
+    }
     _assistant.isSpeakingNotifier.removeListener(_onSpeakingChanged);
     _assistant.isListeningNotifier.removeListener(_onListeningChanged);
     _scrollController.dispose();
@@ -363,7 +391,7 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
         color = theme.colorScheme.onSurfaceVariant;
         break;
       case DermiState.listening:
-        text = 'Listening to your voice... Speak now! 🎤';
+        text = 'Listening... pause briefly when you finish 🎤';
         color = theme.colorScheme.primary;
         break;
       case DermiState.thinking:
@@ -441,7 +469,11 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
           children: [
             // Voice Microphone Button
             GestureDetector(
-              onTap: _isProcessing ? null : _startListening,
+              onTap: _isProcessing
+                  ? null
+                  : _isCapturingVoice || _assistant.isListening
+                  ? _assistant.stopListening
+                  : _startListening,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 width: 48,

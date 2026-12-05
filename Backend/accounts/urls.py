@@ -13,6 +13,7 @@ from accounts.views import (
     LogoutView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
+    ProfilePhotoView,
     RegisterView,
     UserDataExportView,
 )
@@ -30,6 +31,7 @@ urlpatterns = [
     # Current User Profile & Data Rights
     path("me/", CurrentUserView.as_view(), name="current_user"),
     path("me/export/", UserDataExportView.as_view(), name="user_data_export"),
+    path("me/photo/", ProfilePhotoView.as_view(), name="profile_photo"),
     # Password management
     path("password/change/", ChangePasswordView.as_view(), name="change_password"),
     path(

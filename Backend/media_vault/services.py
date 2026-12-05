@@ -3,6 +3,7 @@
 import hashlib
 import io
 import logging
+from uuid import uuid4
 
 from django.core import signing
 from django.core.exceptions import ValidationError
@@ -57,7 +58,7 @@ def sanitize_and_strip_exif(uploaded_file) -> tuple[ContentFile, str, int]:
     img.save(output_io, format="JPEG", quality=90, optimize=True)
     sanitized_bytes = output_io.getvalue()
 
-    filename = f"photo_{timezone.now().strftime('%Y%m%d_%H%M%S')}.jpg"
+    filename = f"photo_{timezone.now().strftime('%Y%m%d_%H%M%S')}_{uuid4().hex}.jpg"
     content_file = ContentFile(sanitized_bytes, name=filename)
     return content_file, "image/jpeg", len(sanitized_bytes)
 

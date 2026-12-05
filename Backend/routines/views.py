@@ -24,6 +24,7 @@ from routines.services import (
     get_local_kathmandu_date,
     log_water_intake,
     toggle_routine_task,
+    undo_last_water_intake,
 )
 
 
@@ -207,6 +208,30 @@ class LogWaterIntakeView(APIView):
         log_water_intake(user=request.user, glasses=glasses)
         return Response(
             {"status": "success", "glassesLogged": glasses}, status=status.HTTP_201_CREATED
+        )
+
+    @extend_schema(
+        summary="Undo Last Water Intake",
+        description="Removes one glass from the most recent water intake event for today.",
+        responses={
+            200: inline_serializer(
+                name="UndoWaterIntakeResponse",
+                fields={"status": fields.CharField(), "glassesRemoved": fields.IntegerField()},
+            ),
+            404: None,
+        },
+        tags=["Hydration"],
+    )
+    def delete(self, request):
+        if not undo_last_water_intake(user=request.user):
+            return Response(
+                {"detail": "No water intake to undo today."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(
+            {"status": "success", "glassesRemoved": 1},
+            status=status.HTTP_200_OK,
         )
 
 

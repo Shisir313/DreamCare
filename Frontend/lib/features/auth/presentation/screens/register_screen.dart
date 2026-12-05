@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
@@ -10,17 +8,17 @@ import '../../../../core/widgets/buttons/tertiary_button.dart';
 import '../../../../core/widgets/inputs/dermacare_text_field.dart';
 import '../../../../core/widgets/inputs/phone_field.dart';
 import '../../../../core/widgets/inputs/password_field.dart';
-import '../providers/auth_provider_simple.dart';
+import '../../domain/models/login_request_simple.dart';
 
 /// Registration screen for new users
-class RegisterScreen extends ConsumerStatefulWidget {
+class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
   @override
-  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
+  State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -28,9 +26,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
-  bool _accountCreated = false;
   bool _agreedToTerms = false;
-  final Map<String, String> _serverErrors = {};
 
   @override
   void dispose() {
@@ -43,27 +39,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
-    if (_accountCreated) {
-      setState(() => _isLoading = true);
-      try {
-        await _continueAfterRegistration();
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Account created, but consent could not be saved: $error',
-              ),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
-      }
-      return;
-    }
-
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -77,113 +52,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
+    final request = RegisterRequest(
+      phone: _phoneController.text.trim(),
+      name: _nameController.text.trim(),
+      password: _passwordController.text,
+      email: _emailController.text.trim().isEmpty
+          ? null
+          : _emailController.text.trim(),
+    );
+
     setState(() => _isLoading = true);
-
     try {
-      await ref
-          .read(authProvider.notifier)
-          .register(
-            _phoneController.text.trim(),
-            _nameController.text.trim(),
-            _passwordController.text,
-            email: _emailController.text.trim().isEmpty
-                ? null
-                : _emailController.text.trim(),
-          );
-
-      if (!mounted) return;
-
-      // Check auth state
-      final authState = ref.read(authProvider);
-
-      if (authState.error != null) {
-        final fieldErrors = <String, String>{};
-        for (final field in ['name', 'phone', 'email', 'password']) {
-          final message = _fieldErrorMessage(authState.errorDetails?[field]);
-          if (message != null) fieldErrors[field] = message;
-        }
-
-        if (fieldErrors.isNotEmpty) {
-          setState(() {
-            _serverErrors
-              ..clear()
-              ..addAll(fieldErrors);
-          });
-          _formKey.currentState?.validate();
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(authState.error!),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-        ref.read(authProvider.notifier).clearError();
-      } else if (authState.isAuthenticated) {
-        setState(() => _accountCreated = true);
-        await _continueAfterRegistration();
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _accountCreated
-                  ? 'Account created, but consent could not be saved: $error'
-                  : 'Registration could not be completed: $error',
-            ),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
+      await context.push<void>('/onboarding/welcome', extra: request);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
-    }
-  }
-
-  Future<void> _continueAfterRegistration() async {
-    await _recordMandatoryPolicyConsent();
-    if (!mounted) return;
-    context.go('/onboarding/welcome');
-  }
-
-  Future<void> _recordMandatoryPolicyConsent() async {
-    final apiClient = ref.read(apiClientProvider);
-    final response = await apiClient.getPublic<List<dynamic>>(
-      '/consent/policies/',
-    );
-    final policies = response.data ?? const <dynamic>[];
-    final consents = policies
-        .whereType<Map<String, dynamic>>()
-        .where(
-          (policy) =>
-              policy['is_active'] == true && policy['is_mandatory'] == true,
-        )
-        .map(
-          (policy) => {
-            'policy_type': policy['policy_type'],
-            'version': policy['version'],
-          },
-        )
-        .toList();
-
-    await apiClient.post<Map<String, dynamic>>(
-      '/consent/accept/',
-      data: {'consents': consents},
-    );
-  }
-
-  String? _fieldErrorMessage(Object? value) {
-    if (value is String && value.isNotEmpty) return value;
-    if (value is List && value.isNotEmpty) return value.first.toString();
-    return null;
-  }
-
-  void _clearServerError(String field) {
-    if (_serverErrors.remove(field) != null) {
-      setState(() {});
     }
   }
 
@@ -225,9 +109,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   label: 'Full Name',
                   hint: 'Enter your name',
                   controller: _nameController,
-                  validator: (value) =>
-                      _serverErrors['name'] ?? Validators.name(value),
-                  onChanged: (_) => _clearServerError('name'),
+                  validator: Validators.name,
                   keyboardType: TextInputType.name,
                   textInputAction: TextInputAction.next,
                   enabled: !_isLoading,
@@ -242,9 +124,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _phoneController,
                   textInputAction: TextInputAction.next,
                   enabled: !_isLoading,
-                  validator: (value) =>
-                      _serverErrors['phone'] ?? Validators.phone(value),
-                  onChanged: (_) => _clearServerError('phone'),
+                  validator: Validators.phone,
                 ),
                 const SizedBox(height: AppSpacing.md),
 
@@ -253,9 +133,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   label: 'Email (Optional)',
                   hint: 'your.email@example.com',
                   controller: _emailController,
-                  validator: (value) =>
-                      _serverErrors['email'] ?? Validators.email(value),
-                  onChanged: (_) => _clearServerError('email'),
+                  validator: Validators.email,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   enabled: !_isLoading,
@@ -268,9 +146,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 PasswordField(
                   controller: _passwordController,
                   label: 'Password',
-                  validator: (value) =>
-                      _serverErrors['password'] ?? Validators.password(value),
-                  onChanged: (_) => _clearServerError('password'),
+                  validator: Validators.password,
                   textInputAction: TextInputAction.next,
                   enabled: !_isLoading,
                   autofillHints: const [AutofillHints.newPassword],
@@ -325,9 +201,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                 // Register Button
                 PrimaryButton(
-                  label: _accountCreated
-                      ? 'Retry Consent & Continue'
-                      : 'Create Account',
+                  label: 'Continue to Profile',
                   onPressed: _isLoading ? null : _handleRegister,
                   isLoading: _isLoading,
                   isFullWidth: true,

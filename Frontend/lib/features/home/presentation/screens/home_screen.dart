@@ -45,7 +45,7 @@ class HomeScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Welcome Card
-              WelcomeCard(userName: user?.displayName ?? 'User'),
+              WelcomeCard(user: user),
               const SizedBox(height: AppSpacing.md),
 
               // Quick Actions

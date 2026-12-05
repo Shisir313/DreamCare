@@ -62,6 +62,20 @@ Start the backend (applies migrations, seeds demo data, and starts the server at
 .\run_backend.bat
 ```
 
+### Optional Cloudinary photo storage
+
+Face photos use local storage by default. To store new uploads in Cloudinary, copy the
+Cloudinary API environment variable from your Cloudinary Console into `Backend/.env`:
+
+```dotenv
+CLOUDINARY_URL=cloudinary://<API_KEY>:<API_SECRET>@<CLOUD_NAME>
+```
+
+Keep this credential private and never commit it. The backend uploads photos as
+**authenticated** Cloudinary assets; clients continue to receive only DreamCare's
+audited, short-lived photo URLs. Existing local photos stay in local storage and are
+not migrated automatically. Restart the backend after adding or changing the value.
+
 ### 2. Frontend Setup
 Connect an Android device with USB debugging enabled and run:
 ```powershell

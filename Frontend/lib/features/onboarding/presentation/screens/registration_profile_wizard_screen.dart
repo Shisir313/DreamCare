@@ -7,12 +7,16 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/routing/route_names.dart';
+import '../../../../core/services/profile_photo_service.dart';
 import '../../../../core/storage/local_storage_service.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../auth/presentation/providers/auth_provider_simple.dart';
+import '../../../auth/domain/models/login_request_simple.dart';
 
 class RegistrationProfileWizardScreen extends ConsumerStatefulWidget {
-  const RegistrationProfileWizardScreen({super.key});
+  const RegistrationProfileWizardScreen({super.key, this.registrationRequest});
+
+  final RegisterRequest? registrationRequest;
 
   @override
   ConsumerState<RegistrationProfileWizardScreen> createState() =>
@@ -24,11 +28,14 @@ class _RegistrationProfileWizardScreenState
   final ImagePicker _picker = ImagePicker();
   final _nameController = TextEditingController();
   final _heightController = TextEditingController(text: '165');
-  final _weightController = TextEditingController(text: '60');
+  final _weightController = TextEditingController();
   final _ageController = TextEditingController(text: '25');
 
   int _step = 0; // 0..4 (1 of 5 .. 5 of 5)
   bool _isSaving = false;
+  bool _accountCreated = false;
+  bool _consentRecorded = false;
+  bool _profilePhotoUploaded = false;
 
   // Step 1: Personal Info
   XFile? _profilePhoto;
@@ -48,6 +55,7 @@ class _RegistrationProfileWizardScreenState
 
   // Step 5: Hydration
   int _dailyGlasses = 8;
+  bool _dailyGoalCustomized = false;
   bool _remindersEnabled = true;
   String _reminderSchedule = 'Every 2 hours · 8:00 AM–8:00 PM';
 
@@ -81,8 +89,12 @@ class _RegistrationProfileWizardScreenState
   @override
   void initState() {
     super.initState();
-    final user = ref.read(authProvider).user;
-    if (user != null) {
+    final registrationRequest = widget.registrationRequest;
+    if (registrationRequest != null) {
+      _nameController.text = registrationRequest.name;
+    } else {
+      final user = ref.read(authProvider).user;
+      if (user == null) return;
       if (user.name.isNotEmpty) _nameController.text = user.name;
       if (user.dateOfBirth != null) {
         _dob = user.dateOfBirth;
@@ -117,6 +129,21 @@ class _RegistrationProfileWizardScreenState
     final hm = h / 100.0;
     return w / (hm * hm);
   }
+
+  double? get _validWeightKg {
+    final weightKg = double.tryParse(_weightController.text.trim());
+    if (weightKg == null || weightKg < 20 || weightKg > 300) return null;
+    return weightKg;
+  }
+
+  int get _recommendedDailyGlasses {
+    final weightKg = _validWeightKg;
+    if (weightKg == null) return 8;
+    return ((weightKg * 35 / 250).ceil()).clamp(4, 16);
+  }
+
+  int get _effectiveDailyGlasses =>
+      _dailyGoalCustomized ? _dailyGlasses : _recommendedDailyGlasses;
 
   Future<void> _pickPhoto() async {
     try {
@@ -161,7 +188,28 @@ class _RegistrationProfileWizardScreenState
   Future<void> _completeOnboarding() async {
     setState(() => _isSaving = true);
     try {
+      final registrationRequest = widget.registrationRequest;
+      if (registrationRequest != null && !_accountCreated) {
+        await ref
+            .read(authProvider.notifier)
+            .register(
+              registrationRequest.phone,
+              registrationRequest.name,
+              registrationRequest.password,
+              email: registrationRequest.email,
+            );
+        final authState = ref.read(authProvider);
+        if (!authState.isAuthenticated) {
+          throw StateError(authState.error ?? 'Account registration failed.');
+        }
+        _accountCreated = true;
+      }
+
       final api = ref.read(apiClientProvider);
+      if (registrationRequest != null && !_consentRecorded) {
+        await _recordMandatoryPolicyConsent(api);
+        _consentRecorded = true;
+      }
 
       final name = _nameController.text.trim();
       if (name.isNotEmpty || _dob != null) {
@@ -173,6 +221,15 @@ class _RegistrationProfileWizardScreenState
               'date_of_birth': _dob!.toIso8601String().split('T').first,
           },
         );
+      }
+
+      if (_profilePhoto != null && !_profilePhotoUploaded) {
+        final photoUrl = await uploadProfilePhoto(
+          apiClient: api,
+          image: _profilePhoto!,
+        );
+        ref.read(authProvider.notifier).updateProfilePhoto(photoUrl);
+        _profilePhotoUploaded = true;
       }
 
       final mappedRoutineLevel = switch (_routineLevel) {
@@ -217,7 +274,7 @@ class _RegistrationProfileWizardScreenState
 
       await api.put(
         '/hydration/goal/',
-        data: {'daily_goal_glasses': _dailyGlasses},
+        data: {'daily_goal_glasses': _effectiveDailyGlasses},
       );
       await api.put(
         '/routines/reminders/',
@@ -236,12 +293,35 @@ class _RegistrationProfileWizardScreenState
       context.go(RouteNames.home);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save profile: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save profile: $e')));
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _recordMandatoryPolicyConsent(ApiClient apiClient) async {
+    final response = await apiClient.getPublic<List<dynamic>>(
+      '/consent/policies/',
+    );
+    final consents = (response.data ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .where(
+          (policy) =>
+              policy['is_active'] == true && policy['is_mandatory'] == true,
+        )
+        .map(
+          (policy) => {
+            'policy_type': policy['policy_type'],
+            'version': policy['version'],
+          },
+        )
+        .toList();
+
+    await apiClient.post<Map<String, dynamic>>(
+      '/consent/accept/',
+      data: {'consents': consents},
+    );
   }
 
   void _back() {
@@ -257,55 +337,63 @@ class _RegistrationProfileWizardScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: _step > 0 || context.canPop()
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-                onPressed: _back,
-              )
-            : null,
-        centerTitle: true,
-        title: Text(
-          'DREAMCARE',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: colorScheme.primary,
-            letterSpacing: 1.2,
+    return PopScope<void>(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _step > 0) {
+          setState(() => _step--);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: _step > 0 || context.canPop()
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+                  onPressed: _back,
+                )
+              : null,
+          centerTitle: true,
+          title: Text(
+            'DREAMCARE',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: colorScheme.primary,
+              letterSpacing: 1.2,
+            ),
           ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.md),
-            child: Center(
-              child: Text(
-                '${_step + 1} of 5',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.md),
+              child: Center(
+                child: Text(
+                  '${_step + 1} of 5',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4),
-          child: LinearProgressIndicator(
-            value: (_step + 1) / 5,
-            minHeight: 4,
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: LinearProgressIndicator(
+              value: (_step + 1) / 5,
+              minHeight: 4,
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: switch (_step) {
-            0 => _buildStep1(theme, colorScheme),
-            1 => _buildStep2(theme, colorScheme),
-            2 => _buildStep3(theme, colorScheme),
-            3 => _buildStep4(theme, colorScheme),
-            _ => _buildStep5(theme, colorScheme),
-          },
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: switch (_step) {
+              0 => _buildStep1(theme, colorScheme),
+              1 => _buildStep2(theme, colorScheme),
+              2 => _buildStep3(theme, colorScheme),
+              3 => _buildStep4(theme, colorScheme),
+              _ => _buildStep5(theme, colorScheme),
+            },
+          ),
         ),
       ),
     );
@@ -443,11 +531,7 @@ class _RegistrationProfileWizardScreenState
         title: 'Dry',
         desc: 'Feels tight, flakes, needs rich moisture',
       ),
-      (
-        id: 'oily',
-        title: 'Oily',
-        desc: 'Shiny, enlarged pores, acne prone',
-      ),
+      (id: 'oily', title: 'Oily', desc: 'Shiny, enlarged pores, acne prone'),
       (
         id: 'combination',
         title: 'Combination',
@@ -543,8 +627,11 @@ class _RegistrationProfileWizardScreenState
           label: const Text('Find out your skin type'),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
           children: [
             Text(
               'Your Skin Tone spectrum',
@@ -641,7 +728,11 @@ class _RegistrationProfileWizardScreenState
     ];
 
     const sunLabels = ['Minimal (<1h)', 'Moderate (1-2h)', 'High (3h+)'];
-    const waterLabels = ['Low (<4 cups)', 'Moderate (4-7 cups)', 'Ideal (8+ cups)'];
+    const waterLabels = [
+      'Low (<4 cups)',
+      'Moderate (4-7 cups)',
+      'Ideal (8+ cups)',
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -681,15 +772,18 @@ class _RegistrationProfileWizardScreenState
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'None', label: Text('None')),
-            ButtonSegment(value: 'Basic', label: Text('Basic')),
-            ButtonSegment(value: 'Moderate', label: Text('Moderate')),
-            ButtonSegment(value: 'Extensive', label: Text('Extensive')),
-          ],
-          selected: {_routineLevel},
-          onSelectionChanged: (s) => setState(() => _routineLevel = s.first),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: ['None', 'Basic', 'Moderate', 'Extensive']
+              .map(
+                (level) => ChoiceChip(
+                  label: Text(level),
+                  selected: _routineLevel == level,
+                  onSelected: (_) => setState(() => _routineLevel = level),
+                ),
+              )
+              .toList(),
         ),
         const SizedBox(height: AppSpacing.lg),
         Text(
@@ -700,14 +794,18 @@ class _RegistrationProfileWizardScreenState
         ),
         const SizedBox(height: AppSpacing.sm),
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Sun Exposure'),
-            Text(
-              sunLabels[_sunExposureIndex],
-              style: TextStyle(
-                color: colorScheme.primary,
-                fontWeight: FontWeight.w600,
+            const Expanded(child: Text('Sun Exposure')),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(
+                sunLabels[_sunExposureIndex],
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -720,14 +818,18 @@ class _RegistrationProfileWizardScreenState
           onChanged: (v) => setState(() => _sunExposureIndex = v.round()),
         ),
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Water Intake'),
-            Text(
-              waterLabels[_waterIntakeIndex],
-              style: TextStyle(
-                color: colorScheme.primary,
-                fontWeight: FontWeight.w600,
+            const Expanded(child: Text('Water Intake')),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(
+                waterLabels[_waterIntakeIndex],
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -763,8 +865,16 @@ class _RegistrationProfileWizardScreenState
         ? 'Your Profile'
         : _nameController.text.trim();
     final age = _ageController.text.trim();
-    final sunText = ['Minimal sun', 'Moderate sun', 'High sun'][_sunExposureIndex];
-    final waterText = ['Low hydration', 'Moderate hydration', 'Ideal hydration'][_waterIntakeIndex];
+    final sunText = [
+      'Minimal sun',
+      'Moderate sun',
+      'High sun',
+    ][_sunExposureIndex];
+    final waterText = [
+      'Low hydration',
+      'Moderate hydration',
+      'Ideal hydration',
+    ][_waterIntakeIndex];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -827,8 +937,11 @@ class _RegistrationProfileWizardScreenState
                   ],
                 ),
                 const Divider(height: AppSpacing.lg),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     Text('SKIN PROFILE', style: theme.textTheme.labelMedium),
                     TextButton(
@@ -852,8 +965,11 @@ class _RegistrationProfileWizardScreenState
                   ],
                 ),
                 const Divider(height: AppSpacing.lg),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     Text(
                       'HABITS & CONCERNS',
@@ -903,8 +1019,28 @@ class _RegistrationProfileWizardScreenState
   }
 
   Widget _buildStep5(ThemeData theme, ColorScheme colorScheme) {
-    final liters = (_dailyGlasses * 0.25).toStringAsFixed(1);
+    final dailyGlasses = _effectiveDailyGlasses;
+    final liters = (dailyGlasses * 0.25).toStringAsFixed(1);
+    final hasValidWeight = _validWeightKg != null;
     final bmi = _bmi;
+
+    Widget measurementField({
+      required TextEditingController controller,
+      required String label,
+      required String suffix,
+      VoidCallback? onChanged,
+    }) {
+      return TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        onChanged: onChanged == null ? null : (_) => onChanged(),
+        decoration: InputDecoration(
+          labelText: label,
+          suffixText: suffix,
+          border: const OutlineInputBorder(),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -917,52 +1053,58 @@ class _RegistrationProfileWizardScreenState
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Add your measurements, then set a daily water goal that works for you.',
+          'Add your measurements for a personalized water goal, then adjust it to fit your needs.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _heightController,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Height',
-                  suffixText: 'cm',
-                  border: OutlineInputBorder(),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final heightField = measurementField(
+              controller: _heightController,
+              label: 'Height',
+              suffix: 'cm',
+              onChanged: () => setState(() {}),
+            );
+            final weightField = measurementField(
+              controller: _weightController,
+              label: 'Weight',
+              suffix: 'kg',
+              onChanged: () => setState(() {}),
+            );
+            final ageField = measurementField(
+              controller: _ageController,
+              label: 'Age',
+              suffix: 'yrs',
+            );
+
+            if (constraints.maxWidth >= 480) {
+              return Row(
+                children: [
+                  Expanded(child: heightField),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: weightField),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: ageField),
+                ],
+              );
+            }
+
+            return Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: heightField),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: weightField),
+                  ],
                 ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: TextField(
-                controller: _weightController,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Weight',
-                  suffixText: 'kg',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: TextField(
-                controller: _ageController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Age',
-                  suffixText: 'yrs',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ),
-          ],
+                const SizedBox(height: AppSpacing.sm),
+                ageField,
+              ],
+            );
+          },
         ),
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -992,20 +1134,23 @@ class _RegistrationProfileWizardScreenState
           ),
           child: Column(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   Icon(Icons.local_drink_outlined, color: colorScheme.primary),
-                  const SizedBox(width: 6),
                   Text(
                     'Daily water goal',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(width: 8),
                   Text(
-                    'Recommended',
+                    hasValidWeight
+                        ? 'Personalized recommendation'
+                        : 'Enter weight for a recommendation',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.primary,
                     ),
@@ -1013,35 +1158,59 @@ class _RegistrationProfileWizardScreenState
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
+              Text(
+                hasValidWeight
+                    ? 'Estimated from your weight at 35 ml/kg per day.'
+                    : 'Enter a weight from 20 to 300 kg to personalize this estimate.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton.filledTonal(
-                    onPressed: _dailyGlasses > 4
-                        ? () => setState(() => _dailyGlasses--)
+                    onPressed: dailyGlasses > 4
+                        ? () => setState(() {
+                            _dailyGlasses = dailyGlasses - 1;
+                            _dailyGoalCustomized = true;
+                          })
                         : null,
                     icon: const Icon(Icons.remove),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Column(
-                    children: [
-                      Text(
-                        '$liters L / day',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: colorScheme.primary,
-                          fontWeight: FontWeight.bold,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          '$liters L / day',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '$_dailyGlasses glasses of 250 ml',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+                        Text(
+                          '$dailyGlasses glasses of 250 ml',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: AppSpacing.sm),
                   IconButton.filledTonal(
-                    onPressed: _dailyGlasses < 16
-                        ? () => setState(() => _dailyGlasses++)
+                    onPressed: dailyGlasses < 16
+                        ? () => setState(() {
+                            _dailyGlasses = dailyGlasses + 1;
+                            _dailyGoalCustomized = true;
+                          })
                         : null,
                     icon: const Icon(Icons.add),
                   ),
@@ -1061,6 +1230,7 @@ class _RegistrationProfileWizardScreenState
         if (_remindersEnabled)
           DropdownButtonFormField<String>(
             initialValue: _reminderSchedule,
+            isExpanded: true,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
               prefixIcon: Icon(Icons.access_time),
@@ -1068,11 +1238,19 @@ class _RegistrationProfileWizardScreenState
             items: const [
               DropdownMenuItem(
                 value: 'Every 2 hours · 8:00 AM–8:00 PM',
-                child: Text('Every 2 hours · 8:00 AM–8:00 PM'),
+                child: Text(
+                  'Every 2 hours · 8:00 AM–8:00 PM',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               DropdownMenuItem(
                 value: 'Every 3 hours · 9:00 AM–9:00 PM',
-                child: Text('Every 3 hours · 9:00 AM–9:00 PM'),
+                child: Text(
+                  'Every 3 hours · 9:00 AM–9:00 PM',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
             onChanged: (v) {
@@ -1164,11 +1342,17 @@ class _SkinTypeAssessmentPageState extends State<_SkinTypeAssessmentPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('1. Cleanse gently — Use a gentle cleanser, then pat dry.'),
+                      Text(
+                        '1. Cleanse gently — Use a gentle cleanser, then pat dry.',
+                      ),
                       SizedBox(height: 8),
-                      Text('2. Wait about 30 minutes — Wait without applying products.'),
+                      Text(
+                        '2. Wait about 30 minutes — Wait without applying products.',
+                      ),
                       SizedBox(height: 8),
-                      Text('3. Notice your skin — Check your T-zone and cheeks.'),
+                      Text(
+                        '3. Notice your skin — Check your T-zone and cheeks.',
+                      ),
                     ],
                   ),
                 ),
