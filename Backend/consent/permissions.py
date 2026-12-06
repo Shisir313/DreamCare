@@ -21,4 +21,5 @@ class HasCurrentConsent(permissions.BasePermission):
         if check_user_has_current_consent(request.user):
             return True
 
+
         raise exceptions.PermissionDenied(detail={"detail": self.message, "code": self.code})
