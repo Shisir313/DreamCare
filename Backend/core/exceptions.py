@@ -26,6 +26,7 @@ def custom_exception_handler(exc, context):
     # Let DRF handle standard DRF exceptions
     response = exception_handler(exc, context)
 
+
     # Convert native Django Http404 and PermissionDenied if not already caught
     if response is None:
         if isinstance(exc, Http404):

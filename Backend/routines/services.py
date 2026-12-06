@@ -24,6 +24,7 @@ def get_local_kathmandu_date(dt=None):
     """Return calendar date in Asia/Kathmandu timezone (UTC+5:45)."""
     if dt is None:
         dt = timezone.now()
+
     return timezone.localtime(dt).date()
 
 

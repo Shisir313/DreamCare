@@ -91,6 +91,7 @@ def create_pending_membership(user, plan_code: str) -> Membership:
     if pending:
         return pending
 
+
     membership = Membership.objects.create(
         user=user,
         plan=plan,

@@ -11,6 +11,7 @@ class Validators {
     // Remove any whitespace or special characters
     final cleaned = value.replaceAll(RegExp(r'[^\d]'), '');
 
+
     if (cleaned.length != 10) {
       return 'Phone number must be 10 digits';
     }

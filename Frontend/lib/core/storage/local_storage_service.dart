@@ -36,6 +36,7 @@ class LocalStorageService {
     if (_prefs != null) {
       return await _prefs.setBool(StorageKeys.isDarkMode, isDark);
     }
+
     _inMemoryMap?[StorageKeys.isDarkMode] = isDark;
     return true;
   }
