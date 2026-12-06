@@ -34,6 +34,7 @@ class MembershipPlan {
 
   factory MembershipPlan.fromJson(Map<String, dynamic> json) {
     final rawFeatures = json['features'];
+
     return MembershipPlan(
       id: json['id']?.toString() ?? '',
       code: json['code']?.toString() ?? '',
