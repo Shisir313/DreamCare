@@ -10,6 +10,7 @@ import 'core/utils/constants.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   SharedPreferences? prefs;
   try {
     prefs = await SharedPreferences.getInstance();
