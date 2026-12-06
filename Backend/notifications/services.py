@@ -18,6 +18,7 @@ def send_notification(
 ) -> Notification:
     """Create in-app notification record and deliver via FCM push service."""
     data = data or {}
+
     notification = Notification.objects.create(
         user=user,
         title=title,
