@@ -9,7 +9,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import UserRole
-from consent.permissions import HasCurrentConsent
 from prescriptions.models import Prescription, WeeklyCheckIn
 from prescriptions.serializers import (
     AmendPrescriptionRequestSerializer,
@@ -204,7 +203,7 @@ class WeeklyCheckInStatusView(APIView):
 class WeeklyCheckInSubmitView(APIView):
     """Submit weekly photo progress check-in."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Submit Weekly Check-in",

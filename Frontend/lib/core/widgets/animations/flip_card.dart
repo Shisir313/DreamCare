@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'dart:math' as math;
 
 /// Animated flip card widget
@@ -34,13 +35,11 @@ class _FlipCardState extends State<FlipCard>
   void initState() {
     super.initState();
     _isFlipped = widget.isFlipped;
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    );
-    _animation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _animation = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
     if (_isFlipped) {
       _controller.value = 1.0;
@@ -114,7 +113,7 @@ class _Card3DState extends State<Card3D> {
   double _rotateY = 0.0;
 
   void _updateRotation(PointerEvent event, Size size) {
-    if (!widget.enableTilt) return;
+    if (!widget.enableTilt || size.isEmpty) return;
 
     final dx = (event.localPosition.dx - size.width / 2) / size.width;
     final dy = (event.localPosition.dy - size.height / 2) / size.height;
@@ -123,6 +122,12 @@ class _Card3DState extends State<Card3D> {
       _rotateY = dx * widget.maxTilt;
       _rotateX = -dy * widget.maxTilt;
     });
+  }
+
+  void _updateRotationFromContext(PointerEvent event, BuildContext context) {
+    final size = context.size;
+    if (size == null) return;
+    _updateRotation(event, size);
   }
 
   void _resetRotation() {
@@ -135,10 +140,10 @@ class _Card3DState extends State<Card3D> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onHover: (event) => _updateRotation(event, context.size),
+      onHover: (event) => _updateRotationFromContext(event, context),
       onExit: (_) => _resetRotation(),
       child: Listener(
-        onPointerMove: (event) => _updateRotation(event, context.size),
+        onPointerMove: (event) => _updateRotationFromContext(event, context),
         onPointerUp: (_) => _resetRotation(),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),

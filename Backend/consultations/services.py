@@ -16,6 +16,7 @@ from consultations.models import (
     AppointmentType,
     AvailabilitySlot,
 )
+from memberships.models import PlanCode
 from memberships.services import (
     consume_consultation_entitlement,
     restore_consultation_entitlement,
@@ -53,7 +54,7 @@ def book_appointment(
         raise ValidationError({"slot": ["This slot is already booked."]})
 
     # Consume consultation entitlement atomically
-    consume_consultation_entitlement(user=patient)
+    membership = consume_consultation_entitlement(user=patient)
 
     # Mark slot booked
     slot.is_booked = True
@@ -67,7 +68,11 @@ def book_appointment(
         slot=slot,
         status=AppointmentStatus.CONFIRMED,
         appointment_type=appointment_type,
-        fee_paisa=slot.dermatologist.consultation_fee_paisa,
+        fee_paisa=(
+            0
+            if membership.plan.code == PlanCode.FREE_TRIAL
+            else slot.dermatologist.consultation_fee_paisa
+        ),
         symptoms=symptoms,
         room_channel=room_channel,
     )

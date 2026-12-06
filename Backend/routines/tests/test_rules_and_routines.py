@@ -139,6 +139,19 @@ def test_hydration_formula_and_daily_logging(api_client, patient_user):
 
 
 @pytest.mark.django_db
+def test_home_routine_and_hydration_work_without_consent(api_client, patient_user):
+    api_client.force_authenticate(user=patient_user)
+    ConsentRecord.objects.filter(user=patient_user).delete()
+    SkinProfile.objects.create(user=patient_user, skin_type=SkinType.COMBINATION)
+
+    routine_response = api_client.get(reverse("api_v1:routines:current_routine"))
+    hydration_response = api_client.get(reverse("api_v1:today_water_direct"))
+
+    assert routine_response.status_code == status.HTTP_200_OK
+    assert hydration_response.status_code == status.HTTP_200_OK
+
+
+@pytest.mark.django_db
 def test_hydration_log_can_undo_one_glass_at_a_time(api_client, patient_user):
     api_client.force_authenticate(user=patient_user)
     log_url = reverse("api_v1:log_water_intake_direct")

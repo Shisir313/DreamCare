@@ -9,7 +9,6 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from consent.permissions import HasCurrentConsent
 from media_vault.models import FacePhoto
 from media_vault.serializers import (
     FacePhotoResponseSerializer,
@@ -24,10 +23,10 @@ from media_vault.services import (
 
 
 class PhotoUploadView(APIView):
-    """Upload and sanitize face photo (front, left, right). Requires active consent."""
+    """Upload and sanitize face photo (front, left, right)."""
 
     parser_classes = [MultiPartParser, FormParser]
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Upload Face Photo",
@@ -60,7 +59,7 @@ class PhotoUploadView(APIView):
 class PhotoListView(APIView):
     """List current user's active face photos with signed URLs."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="List Face Photos",
@@ -77,7 +76,7 @@ class PhotoListView(APIView):
 class PhotoSignedUrlView(APIView):
     """Generate a fresh short-lived signed URL for a specific photo (audited)."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Get Photo Signed URL",

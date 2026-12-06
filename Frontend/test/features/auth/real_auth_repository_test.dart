@@ -41,31 +41,28 @@ void main() {
     expect(result.valueOrNull?.refreshToken, 'rotated-refresh');
   });
 
-  test(
-    'connection errors explain how to restore local Android forwarding',
-    () async {
-      final dio = Dio(BaseOptions(baseUrl: 'https://auth.test'));
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            handler.reject(
-              DioException(
-                requestOptions: options,
-                type: DioExceptionType.connectionError,
-              ),
-            );
-          },
-        ),
-      );
+  test('connection errors return a connection failure', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://auth.test'));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.reject(
+            DioException(
+              requestOptions: options,
+              type: DioExceptionType.connectionError,
+            ),
+          );
+        },
+      ),
+    );
 
-      final result = await RealAuthRepository(dio: dio).login(
-        const LoginRequest(phone: '9813135471', password: 'a-test-password'),
-      );
+    final result = await RealAuthRepository(dio: dio).login(
+      const LoginRequest(phone: '9813135471', password: 'a-test-password'),
+    );
 
-      expect(result.failureOrNull?.code, 'connection_error');
-      expect(result.failureOrNull?.message, contains('Cannot connect to'));
-    },
-  );
+    expect(result.failureOrNull?.code, 'connection_error');
+    expect(result.failureOrNull?.message, contains('Cannot connect to'));
+  });
 }
 
 Future<Map<String, dynamic>> _captureLoginRequest(String identifier) async {

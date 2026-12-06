@@ -338,7 +338,7 @@ class RealAuthRepository implements AuthRepository {
           ApiConstants.baseUrl.startsWith('http://127.0.0.1:') ||
           ApiConstants.baseUrl.startsWith('http://localhost:');
       final setupHint = localApi
-          ? ' Start the backend and launch Android with run_frontend.bat to restore USB forwarding.'
+          ? ' Start the backend. For Android, run adb -s <device-id> reverse tcp:8000 tcp:8000, then relaunch the app.'
           : ' Check your internet connection and try again.';
       return Failure(
         message: 'Cannot connect to ${ApiConstants.baseUrl}.$setupHint',

@@ -155,9 +155,12 @@ class _CurrentMembershipCard extends StatelessWidget {
             Text('Current membership', style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.xs),
             Text('${membership.plan.name} · ${membership.status}'),
-            Text(
-              'Consultations remaining: ${membership.consultationsRemaining}',
-            ),
+            if (membership.plan.code == 'free_trial')
+              const Text('Unlimited appointments and full membership access')
+            else
+              Text(
+                'Consultations remaining: ${membership.consultationsRemaining}',
+              ),
             Text('Check-ins remaining: ${membership.checkInsRemaining}'),
           ],
         ),

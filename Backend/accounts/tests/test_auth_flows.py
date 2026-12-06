@@ -1,6 +1,7 @@
 """Integration tests for accounts authentication, registration, profile, and password reset."""
 
 import io
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -12,6 +13,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import UserRole
 from accounts.services import request_password_reset
+from memberships.models import Membership, PlanCode
 
 User = get_user_model()
 
@@ -51,6 +53,12 @@ def test_patient_registration_success(api_client):
     # Verify user in database is patient
     user = User.objects.get(email="sujana@example.com")
     assert user.role == UserRole.PATIENT
+    trial = Membership.objects.get(user=user, plan__code=PlanCode.FREE_TRIAL)
+    assert trial.status == "active"
+    assert trial.plan.price_paisa == 0
+    assert trial.consultations_remaining == 0
+    assert trial.checkins_remaining == 4
+    assert trial.end_date - trial.start_date == timedelta(days=30)
 
 
 @pytest.mark.django_db

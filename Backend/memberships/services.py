@@ -1,14 +1,31 @@
 """Business logic service layer for plans, memberships, and entitlements."""
 
 import logging
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from memberships.models import Membership, MembershipStatus, Plan, PlanCode
 
 logger = logging.getLogger(__name__)
+
+FREE_TRIAL_PLAN = {
+    "name": "Free Trial",
+    "description": "A 30-day trial with unlimited consultations and full membership access.",
+    "price_paisa": 0,
+    "duration_days": 30,
+    "consultations_included": 0,
+    "checkins_included": 4,
+    "features": [
+        "Unlimited dermatologist appointments",
+        "4 weekly photo skin check-ins",
+        "Full access to paid membership features",
+    ],
+    "is_active": False,
+}
 
 
 def seed_default_plans():
@@ -73,6 +90,55 @@ def get_active_plans():
     return Plan.objects.filter(is_active=True).order_by("price_paisa")
 
 
+@transaction.atomic
+def grant_free_trial(user) -> Membership | None:
+    """Grant a one-time trial now or after any currently active membership ends."""
+    plan, _ = Plan.objects.get_or_create(
+        code=PlanCode.FREE_TRIAL,
+        defaults=FREE_TRIAL_PLAN,
+    )
+
+    existing_trial = Membership.objects.filter(user=user, plan=plan).first()
+    if existing_trial:
+        return existing_trial
+
+    now = timezone.now()
+    active_membership = (
+        Membership.objects.filter(user=user, status=MembershipStatus.ACTIVE)
+        .filter(Q(end_date__isnull=True) | Q(end_date__gt=now))
+        .order_by("-end_date")
+        .first()
+    )
+    if active_membership and active_membership.end_date is None:
+        logger.info("Free trial skipped for user_id=%s with a non-expiring membership", user.id)
+        return None
+
+    start_date = active_membership.end_date if active_membership else now
+    status = (
+        MembershipStatus.PENDING
+        if start_date > now
+        else MembershipStatus.ACTIVE
+    )
+
+    trial = Membership.objects.create(
+        user=user,
+        plan=plan,
+        status=status,
+        start_date=start_date,
+        end_date=start_date + timedelta(days=plan.duration_days),
+        consultations_remaining=plan.consultations_included,
+        checkins_remaining=plan.checkins_included,
+        activated_at=now if status == MembershipStatus.ACTIVE else None,
+    )
+    logger.info(
+        "Free trial granted: membership_id=%s, user_id=%s, starts_at=%s",
+        trial.id,
+        user.id,
+        start_date,
+    )
+    return trial
+
+
 def create_pending_membership(user, plan_code: str) -> Membership:
     """Create a pending membership order ready for payment checkout."""
     try:
@@ -124,21 +190,43 @@ def activate_membership(membership: Membership) -> Membership:
     return membership
 
 
-def get_active_membership_with_expiry_check(user) -> Membership | None:
-    """Retrieve active membership enforcing request-time expiry check."""
-    membership = (
-        Membership.objects.filter(user=user, status=MembershipStatus.ACTIVE)
+def _get_current_membership(user) -> Membership | None:
+    """Return a live membership, activating a queued free trial after paid access ends."""
+    active_memberships = (
+        Membership.objects.select_for_update()
+        .filter(user=user, status=MembershipStatus.ACTIVE)
+        .select_related("plan")
+    )
+    for membership in active_memberships:
+        if membership.check_and_enforce_expiry():
+            logger.info("Membership %s expired at request time for user %s", membership.id, user.id)
+            continue
+        return membership
+
+    now = timezone.now()
+    trial = (
+        Membership.objects.select_for_update()
+        .filter(
+            user=user,
+            plan__code=PlanCode.FREE_TRIAL,
+            status=MembershipStatus.PENDING,
+            start_date__lte=now,
+        )
         .select_related("plan")
         .first()
     )
-    if not membership:
+    if not trial:
         return None
 
-    if membership.check_and_enforce_expiry():
-        logger.info("Membership %s expired at request time for user %s", membership.id, user.id)
-        return None
+    trial.activate()
+    logger.info("Queued free trial activated: membership_id=%s, user_id=%s", trial.id, user.id)
+    return trial
 
-    return membership
+
+@transaction.atomic
+def get_active_membership_with_expiry_check(user) -> Membership | None:
+    """Retrieve active membership, enforcing expiry and starting any due free trial."""
+    return _get_current_membership(user)
 
 
 def expire_outdated_memberships() -> int:
@@ -158,14 +246,14 @@ def expire_outdated_memberships() -> int:
 
 @transaction.atomic
 def consume_consultation_entitlement(user) -> Membership:
-    """Consume 1 consultation entitlement atomically with row locking."""
-    membership = (
-        Membership.objects.select_for_update()
-        .filter(user=user, status=MembershipStatus.ACTIVE)
-        .first()
-    )
-    if not membership or membership.check_and_enforce_expiry():
+    """Validate consultation access, allowing unlimited bookings during the free trial."""
+    membership = _get_current_membership(user)
+    if not membership:
         raise ValidationError({"membership": ["You do not have an active membership."]})
+
+    if membership.plan.code == PlanCode.FREE_TRIAL:
+        logger.info("Unlimited trial consultation allowed for user_id=%s", user.id)
+        return membership
 
     if membership.consultations_remaining <= 0:
         raise ValidationError(
@@ -191,8 +279,9 @@ def restore_consultation_entitlement(user) -> Membership | None:
         .first()
     )
     if membership:
-        membership.consultations_remaining += 1
-        membership.save(update_fields=["consultations_remaining", "updated_at"])
+        if membership.plan.code != PlanCode.FREE_TRIAL:
+            membership.consultations_remaining += 1
+            membership.save(update_fields=["consultations_remaining", "updated_at"])
         logger.info(
             "Consultation entitlement restored for user_id=%s. New balance: %d",
             user.id,
@@ -203,13 +292,9 @@ def restore_consultation_entitlement(user) -> Membership | None:
 
 @transaction.atomic
 def consume_checkin_entitlement(user) -> Membership:
-    """Consume 1 weekly photo check-in entitlement atomically."""
-    membership = (
-        Membership.objects.select_for_update()
-        .filter(user=user, status=MembershipStatus.ACTIVE)
-        .first()
-    )
-    if not membership or membership.check_and_enforce_expiry():
+    """Consume a weekly check-in allowance included with the active membership."""
+    membership = _get_current_membership(user)
+    if not membership:
         raise ValidationError({"membership": ["You do not have an active membership."]})
 
     if membership.checkins_remaining <= 0:

@@ -11,7 +11,10 @@ from accounts.models import User, UserRole
 from consultations.models import DermatologistProfile
 from media_vault.models import FacePhoto
 from memberships.models import Membership, MembershipStatus
-from memberships.services import consume_checkin_entitlement
+from memberships.services import (
+    consume_checkin_entitlement,
+    get_active_membership_with_expiry_check,
+)
 from prescriptions.models import (
     Prescription,
     PrescriptionAccessAuditLog,
@@ -161,10 +164,8 @@ def log_prescription_access(
 
 def get_weekly_checkin_schedule(user: User) -> list[dict]:
     """Calculate 4-week unlock schedule and status in Asia/Kathmandu."""
-    membership = (
-        Membership.objects.filter(
-            user=user, status__in=[MembershipStatus.ACTIVE, MembershipStatus.EXPIRED]
-        )
+    membership = get_active_membership_with_expiry_check(user) or (
+        Membership.objects.filter(user=user, status=MembershipStatus.EXPIRED)
         .order_by("-created_at")
         .first()
     )
@@ -200,12 +201,8 @@ def submit_weekly_checkin(
     patient_note: str = "",
 ) -> WeeklyCheckIn:
     """Submit weekly photo check-in with Asia/Kathmandu unlock enforcement and quota check."""
-    membership = (
-        Membership.objects.select_for_update()
-        .filter(user=user, status=MembershipStatus.ACTIVE)
-        .first()
-    )
-    if not membership or membership.check_and_enforce_expiry():
+    membership = get_active_membership_with_expiry_check(user)
+    if not membership:
         raise ValidationError(
             {"membership": ["Your membership has expired. Check-in uploads are locked."]}
         )
