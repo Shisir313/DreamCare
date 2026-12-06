@@ -39,6 +39,7 @@ class SkinProfileView(APIView):
         serializer = SkinProfileSerializer(profile, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+
         if not request.user.is_onboarded:
             request.user.is_onboarded = True
             request.user.save(update_fields=["is_onboarded"])
