@@ -36,6 +36,7 @@ sealed class Result<T> {
     if (this case Success(value: final v)) {
       action(v);
     }
+
     return this;
   }
 
