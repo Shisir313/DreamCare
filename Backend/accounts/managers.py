@@ -9,6 +9,7 @@ class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
         if not email:
             raise ValueError("The Email field must be set.")
+
         email = self.normalize_email(email)
         extra_fields.setdefault("role", "patient")
         extra_fields.setdefault("is_active", True)
