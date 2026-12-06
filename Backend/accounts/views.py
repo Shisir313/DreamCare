@@ -70,6 +70,7 @@ class RegisterView(APIView):
         serializer = RegisterRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+
         try:
             user = register_patient(
                 email=serializer.validated_data["email"],
