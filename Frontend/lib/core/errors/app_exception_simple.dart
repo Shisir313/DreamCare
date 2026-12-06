@@ -10,6 +10,7 @@ abstract class AppException implements Exception {
 
 class NetworkException extends AppException {
   const NetworkException(super.message, [this.statusCode]);
+
   final int? statusCode;
 }
 
