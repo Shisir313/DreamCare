@@ -1,6 +1,7 @@
 """Business logic service layer for plans, memberships, and entitlements."""
 
 import logging
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -103,6 +104,44 @@ def create_pending_membership(user, plan_code: str) -> Membership:
 
 
 @transaction.atomic
+def grant_free_trial_membership(user, duration_days: int = 30) -> Membership:
+    """Grant a 1-month (30-day) free Premium membership to a user without payment."""
+    existing_active = (
+        Membership.objects.filter(user=user, status=MembershipStatus.ACTIVE)
+        .select_related("plan")
+        .first()
+    )
+    if existing_active and not existing_active.check_and_enforce_expiry():
+        return existing_active
+
+    premium_plan = Plan.objects.filter(code=PlanCode.PREMIUM).first()
+    if not premium_plan:
+        seed_default_plans()
+        premium_plan = Plan.objects.get(code=PlanCode.PREMIUM)
+
+    now = timezone.now()
+    membership = Membership.objects.create(
+        user=user,
+        plan=premium_plan,
+        status=MembershipStatus.ACTIVE,
+        activated_at=now,
+        start_date=now,
+        end_date=now + timedelta(days=duration_days),
+        consultations_remaining=premium_plan.consultations_included,
+        checkins_remaining=premium_plan.checkins_included,
+        auto_renew=False,
+    )
+    logger.info(
+        "Granted %d-day free Premium trial: id=%s, user_id=%s, valid_until=%s",
+        duration_days,
+        membership.id,
+        user.id,
+        membership.end_date,
+    )
+    return membership
+
+
+@transaction.atomic
 def activate_membership(membership: Membership) -> Membership:
     """Activate membership and supersede any existing active memberships."""
     # Enforce exclusivity: supersede previous active memberships
@@ -132,6 +171,8 @@ def get_active_membership_with_expiry_check(user) -> Membership | None:
         .first()
     )
     if not membership:
+        if not Membership.objects.filter(user=user).exists():
+            return grant_free_trial_membership(user)
         return None
 
     if membership.check_and_enforce_expiry():
@@ -159,6 +200,9 @@ def expire_outdated_memberships() -> int:
 @transaction.atomic
 def consume_consultation_entitlement(user) -> Membership:
     """Consume 1 consultation entitlement atomically with row locking."""
+    if not Membership.objects.filter(user=user).exists():
+        grant_free_trial_membership(user)
+
     membership = (
         Membership.objects.select_for_update()
         .filter(user=user, status=MembershipStatus.ACTIVE)
@@ -204,6 +248,9 @@ def restore_consultation_entitlement(user) -> Membership | None:
 @transaction.atomic
 def consume_checkin_entitlement(user) -> Membership:
     """Consume 1 weekly photo check-in entitlement atomically."""
+    if not Membership.objects.filter(user=user).exists():
+        grant_free_trial_membership(user)
+
     membership = (
         Membership.objects.select_for_update()
         .filter(user=user, status=MembershipStatus.ACTIVE)

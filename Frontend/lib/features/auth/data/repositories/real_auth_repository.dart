@@ -309,10 +309,15 @@ class RealAuthRepository implements AuthRepository {
       if (data is Map) {
         if (data.containsKey('error') && data['error'] is Map) {
           final errMap = data['error'] as Map;
+          final details = _errorDetails(errMap['details']);
+          final detailMessage = _extractDetailMessage(errMap['details']);
           return Failure(
-            message: errMap['message']?.toString() ?? 'Operation failed',
+            message:
+                detailMessage ??
+                errMap['message']?.toString() ??
+                'Operation failed',
             code: errMap['code']?.toString() ?? 'error',
-            details: _errorDetails(errMap['details']),
+            details: details,
           );
         }
         if (data.containsKey('message')) {
@@ -352,5 +357,23 @@ class RealAuthRepository implements AuthRepository {
   Map<String, dynamic>? _errorDetails(Object? value) {
     if (value is! Map) return null;
     return value.map((key, value) => MapEntry(key.toString(), value));
+  }
+
+  String? _extractDetailMessage(Object? details) {
+    if (details is List && details.isNotEmpty) {
+      return details.first?.toString();
+    }
+    if (details is Map) {
+      for (final value in details.values) {
+        final extracted = _extractDetailMessage(value);
+        if (extracted != null && extracted.isNotEmpty) {
+          return extracted;
+        }
+      }
+    }
+    if (details is String && details.isNotEmpty) {
+      return details;
+    }
+    return null;
   }
 }

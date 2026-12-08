@@ -1,147 +1,122 @@
-# Dreamcare
+# Dreamcare (DermaCare)
 
-**Dreamcare** is a full-stack dermatology and skincare companion mobile application built with **Flutter** and **Django REST Framework**. It connects patients with verified dermatologists while providing daily skincare routine tracking, hydration monitoring, product ingredient scanning, and weekly photo progress check-ins.
+Dreamcare is a dermatology and skincare companion app built with Flutter and Django REST Framework. Patients can track their daily skincare routine, log water intake, scan product ingredients, save weekly progress photos, chat with the Dermi assistant, and book consultations with dermatologists.
 
----
+## Project Folders
 
-## Key Features
+- `Backend/` holds the Django REST API (authentication, skin profiles, routines, hydration, photo vault, consultations, and prescriptions).
+- `Frontend/` holds the Flutter mobile app.
 
-### Patient Features
-- **Authentication & 5-Step Skin Profile Onboarding:** Secure JWT-based registration and login, followed by a 5-step onboarding wizard (personal details & photo, skin type & optional self-assessment, Fitzpatrick skin tone, known conditions, concerns/habits, and BMI-based hydration goal).
-- **Daily Hydration Tracker:** Interactive water intake tracking with customizable daily goals and local reminder notifications.
-- **Skincare Routine & Product Scanner:** Morning/evening routine checklists and an ingredient analyzer (via camera or gallery photo + ingredient breakdown) that flags beneficial actives and potential irritants.
-- **Progress Gallery & Weekly Check-ins:** Upload 3-angle weekly skin journal photos (**Front**, **Left side**, **Right side**) with notes.
-- **Dermatologist Consultations & Video Calls:** Browse verified dermatologists, filter/search by specialty or hospital, book video or in-person appointments, and join consultation rooms.
-- **Digital Prescriptions & Memberships:** View dermatologist-issued prescriptions and manage care plans.
+## Requirements
 
-### Doctor & Admin Features
-- **Doctor Dashboard:** Admin-provisioned dermatologist accounts log in directly to a dedicated dashboard to view patient appointments, join video consultations, add 30-minute availability slots, and issue/publish prescriptions.
-- **Admin Panel (`/admin/`):** Full Django admin interface for managing users, verifying dermatologists, plans, and clinical records.
+Before running the project on Windows:
 
----
+- Python 3.12 or newer
+- Flutter SDK (with `flutter` and `dart` on your `PATH`)
+- Android Studio with Android SDK and `adb` (Platform-Tools)
+- An Android phone with USB debugging turned on, or an Android emulator
 
-## Tech Stack
+You can check that Flutter and your device are ready by running:
 
-- **Frontend:** Flutter (Dart), Riverpod, GoRouter, Dio, `image_picker`, `flutter_local_notifications`
-- **Backend:** Python, Django 6, Django REST Framework, SimpleJWT, `drf-spectacular` (OpenAPI/Swagger), SQLite (dev) / PostgreSQL-ready (`psycopg`)
-
----
-
-## Project Structure
-
-```text
-DreamCare/
-├── Backend/                 # Django REST API (accounts, profiles, consultations, prescriptions, routines, etc.)
-├── Frontend/                # Flutter mobile application
-├── run_backend.bat          # Windows script to migrate, seed demo data, and start Django server
-├── run_frontend.bat         # Windows script to launch Flutter app on a connected Android device
-├── run_all.bat              # Launches both backend and frontend scripts
-└── README.md
-```
-
----
-
-## Setup & Running Locally
-
-### Prerequisites (Windows + Android)
-- Windows PowerShell and Python 3.12 or newer.
-- Flutter SDK with Dart 3.13.4 or newer; add `flutter` and `dart` to `PATH`.
-- Android Studio with Android SDK Platform 37, Android SDK Platform-Tools (`adb`), and Java/JDK 17.
-- Either an Android phone with Developer options and USB debugging enabled (authorize this PC when prompted), or an Android emulator.
-- Internet access for installing dependencies and reaching the backend.
-
-Check the Android toolchain before setup:
 ```powershell
-flutter doctor -v
-flutter doctor --android-licenses
+flutter doctor
 adb devices
 ```
 
-The app can open without a working backend, but registration, login, and server-backed features require the Django API. The real authentication flow does not provide offline account creation or login.
+## How to Run Locally
 
-### 1. Backend Setup
+You will need two PowerShell terminals: one for the Django backend and one for the Flutter app. Start the backend first.
+
+### 1. Start the Backend
+
+Open PowerShell in the project root and move into `Backend`:
+
 ```powershell
 cd Backend
-py -3.12 -m venv .venv
+```
+
+If this is your first time running the project, create a virtual environment, install the Python packages, and copy the example environment file:
+
+```powershell
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\pip.exe install -r requirements.txt
-
-# Optional: create local development settings. SQLite is the default.
 Copy-Item .env.example .env
-cd ..
 ```
 
-Start the backend from the repository root:
+Next, run the database migrations and load the sample users and doctors:
+
 ```powershell
-.\run_backend.bat
+.\.venv\Scripts\python.exe manage.py migrate --noinput
+.\.venv\Scripts\python.exe manage.py seed_nepal_demo
 ```
-The script applies database migrations, seeds the demo accounts, and starts Django on port `8000`. Keep this terminal open. The default development database is SQLite; PostgreSQL, Redis, MinIO, and Cloudinary are not required for a basic local run. The `.env.example` values are for development only; never use its insecure secret or debug settings in production, and do not commit your real `.env`.
 
-Confirm that the API is ready before launching the app:
+Start the Django server:
+
 ```powershell
-curl.exe http://127.0.0.1:8000/api/v1/health/
+.\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
 ```
 
-### Optional Cloudinary photo storage
+Leave this terminal open. You can check that the server is running by opening `http://127.0.0.1:8000/api/v1/health/` in your browser.
 
-Uploaded photos use private local storage by default, so Cloudinary is not needed to run locally. To store new uploads in Cloudinary, add the Cloudinary API environment variable from your Cloudinary Console to `Backend/.env`:
+### 2. Start the Frontend
 
-```dotenv
-CLOUDINARY_URL=cloudinary://<API_KEY>:<API_SECRET>@<CLOUD_NAME>
-```
+Open a second PowerShell window in the project root and check your connected Android device ID:
 
-Keep this credential private and never commit it. The backend uploads photos as
-**authenticated** Cloudinary assets; clients continue to receive only DreamCare's
-audited, short-lived photo URLs. Existing local photos stay in local storage and are
-not migrated automatically. Restart the backend after adding or changing the value.
-
-### 2. Frontend Setup
-After the backend health check succeeds, open a second PowerShell window at the repository root, connect and authorize your Android device, then run:
 ```powershell
-.\run_frontend.bat
+adb devices
 ```
-The script runs `flutter pub get`, lists connected devices, and asks for a device ID (press **Enter** to auto-select). For a USB-connected device it sets up `adb reverse` for port `8000` and passes the local API URL to Flutter. Keep both backend and frontend terminals open.
 
-If you launch Flutter manually over USB, set up reverse forwarding and use the matching API URL:
+Forward port 8000 over USB so the phone can reach your local Django server (replace `<device-id>` with the ID from `adb devices`):
+
 ```powershell
 adb -s <device-id> reverse tcp:8000 tcp:8000
+```
+
+Now go into `Frontend`, fetch the packages, and run the app:
+
+```powershell
 cd Frontend
 flutter pub get
 flutter run -d <device-id> --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 ```
 
-> **Wireless / ngrok:** Keep Django running, start `ngrok http 8000`, then run Flutter with `--dart-define=API_BASE_URL=https://<current-ngrok-domain>/api/v1`. Use the current HTTPS forwarding domain shown by ngrok; its address can change between sessions. Do not put an ngrok authtoken or other credentials in source code. For Wi-Fi without ngrok, use the computer's LAN IP instead of `127.0.0.1` and allow port `8000` through the computer's firewall.
+If you are using an Android emulator without `adb reverse`, pass `http://10.0.2.2:8000/api/v1` as `API_BASE_URL` instead.
 
-`run_frontend.bat` checks whether the local backend is available. If that check fails, the script can still launch Flutter, but it does not configure a local API connection; the app falls back to the default URL in `Frontend/lib/core/utils/constants.dart`, which may not be reachable. Start the backend first or provide a reachable URL with `--dart-define=API_BASE_URL=...`.
+## Demo Accounts
 
-Grant the app microphone, photo/media, and notification permissions when prompted if you use voice chat, photo uploads, or hydration reminders. Live video consultations also require valid Agora credentials in `Backend/.env`; the development placeholders are not production credentials. `run_all.bat` is a convenience launcher, but starting the backend first and waiting for its health check is the more reliable sequence.
+Running `seed_nepal_demo` creates these accounts for testing:
 
----
+| Role | Email | Phone | Password |
+| :--- | :--- | :--- | :--- |
+| Patient | sujana@dermacare.np | 9841000001 | SujanaPassword123! |
+| Doctor | dr.anjali@dermacare.np | 9841234567 | DoctorPassword123! |
+| Admin | admin@dermacare.np | - | AdminPassword123! |
 
-## Demo Accounts (Seeded by `seed_nepal_demo`)
+You can also register a new patient account in the app. Phone numbers must be 10 digits starting with `98` or `97`, and passwords must be at least 9 characters with at least one number and one special character.
 
-| Role | Email / Phone | Password |
-| :--- | :--- | :--- |
-| **Admin** | `admin@dermacare.np` | `AdminPassword123!` |
-| **Patient** | `sujana@dermacare.np` (`9801234567`) | `SujanaPassword123!` |
-| **Doctor** | `dr.anjali@dermacare.np` (`9841234567`) | `DoctorPassword123!` |
+## Backend URLs
 
-### Useful Backend URLs
-- **API Health Check:** `http://127.0.0.1:8000/api/v1/health/`
-- **Interactive API Docs (Swagger):** `http://127.0.0.1:8000/api/docs/`
-- **Django Admin:** `http://127.0.0.1:8000/admin/`
+- Health check: `http://127.0.0.1:8000/api/v1/health/`
+- Swagger API docs: `http://127.0.0.1:8000/api/docs/`
+- Django admin: `http://127.0.0.1:8000/admin/`
 
----
+## Common Issues
+
+- If the phone says it cannot connect to `http://127.0.0.1:8000/api/v1`, make sure the Django terminal is still running and re-run `adb -s <device-id> reverse tcp:8000 tcp:8000` in case the USB connection reset.
+- Always pass `--dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1` when running locally. Without it, the app falls back to the URL in `Frontend/lib/core/utils/constants.dart`.
 
 ## Running Tests
 
-### Backend Tests
+Backend:
+
 ```powershell
 cd Backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-### Frontend Tests
+Frontend:
+
 ```powershell
 cd Frontend
 flutter test

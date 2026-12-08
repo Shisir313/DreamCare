@@ -119,7 +119,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 
 class ProfilePhotoUploadSerializer(serializers.Serializer):
-    file = serializers.ImageField(help_text="Profile image (JPEG, PNG, or WEBP; maximum 10MB)")
+    file = serializers.FileField(help_text="Profile image (JPEG, PNG, or WEBP; maximum 10MB)")
 
 
 class UpdateProfileSerializer(serializers.ModelSerializer):

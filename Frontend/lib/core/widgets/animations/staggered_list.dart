@@ -129,13 +129,14 @@ class AnimatedListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (separator != null) {
+    final separatorWidget = separator;
+    if (separatorWidget != null) {
       return ListView.separated(
         padding: padding,
         physics: physics,
         shrinkWrap: shrinkWrap,
         itemCount: itemCount,
-        separatorBuilder: (context, index) => separator,
+        separatorBuilder: (context, index) => separatorWidget,
         itemBuilder: (context, index) {
           return itemBuilder(context, index)
               .animate()

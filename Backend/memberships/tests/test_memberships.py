@@ -20,6 +20,7 @@ from memberships.services import (
     create_pending_membership,
     expire_outdated_memberships,
     get_active_membership_with_expiry_check,
+    grant_free_trial_membership,
     seed_default_plans,
 )
 
@@ -174,3 +175,46 @@ def test_membership_cancellation(api_client, user):
     membership.refresh_from_db()
     assert membership.status == MembershipStatus.CANCELLED
     assert membership.cancellation_reason == "Personal reasons"
+
+
+@pytest.mark.django_db
+def test_grant_free_trial_membership_and_idempotency(user):
+    trial = grant_free_trial_membership(user)
+    assert trial.status == MembershipStatus.ACTIVE
+    assert trial.is_currently_active is True
+    assert trial.plan.code == PlanCode.PREMIUM
+    assert trial.consultations_remaining == 2
+    assert trial.checkins_remaining == 4
+    assert trial.end_date >= timezone.now() + timedelta(days=29)
+
+    # Calling again while active returns the same membership without creating a duplicate
+    same_trial = grant_free_trial_membership(user)
+    assert same_trial.id == trial.id
+    assert Membership.objects.filter(user=user, status=MembershipStatus.ACTIVE).count() == 1
+
+
+@pytest.mark.django_db
+def test_register_patient_automatically_grants_one_month_free_premium(api_client):
+    register_url = reverse("api_v1:accounts:register")
+    response = api_client.post(
+        register_url,
+        {
+            "email": "freetrial@example.com",
+            "password": "Password123!",
+            "name": "Free Trial User",
+        },
+        format="json",
+    )
+    assert response.status_code == status.HTTP_201_CREATED
+    access_token = response.json()["access"]
+
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access_token}")
+    current_url = reverse("api_v1:memberships:current_membership")
+    current_resp = api_client.get(current_url)
+    assert current_resp.status_code == status.HTTP_200_OK
+    data = current_resp.json()
+    assert data["status"] == "active"
+    assert data["is_currently_active"] is True
+    assert data["plan"]["code"] == PlanCode.PREMIUM
+    assert data["consultations_remaining"] == 2
+    assert data["checkins_remaining"] == 4

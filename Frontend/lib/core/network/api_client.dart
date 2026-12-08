@@ -18,10 +18,7 @@ class ApiClient {
               connectTimeout: ApiConstants.connectTimeout,
               receiveTimeout: ApiConstants.receiveTimeout,
               sendTimeout: ApiConstants.sendTimeout,
-              headers: const {
-                'Content-Type': 'application/json',
-                'ngrok-skip-browser-warning': 'true',
-              },
+              headers: const {'ngrok-skip-browser-warning': 'true'},
             ),
           ),
       _storage = storage ?? SecureStorageService();
@@ -48,15 +45,27 @@ class ApiClient {
   }
 
   Future<Response<T>> post<T>(String path, {Object? data}) async {
-    return _dio.post<T>(path, data: data, options: await _authorizedOptions());
+    return _dio.post<T>(
+      path,
+      data: data,
+      options: await _authorizedOptions(isMultipart: data is FormData),
+    );
   }
 
   Future<Response<T>> patch<T>(String path, {Object? data}) async {
-    return _dio.patch<T>(path, data: data, options: await _authorizedOptions());
+    return _dio.patch<T>(
+      path,
+      data: data,
+      options: await _authorizedOptions(isMultipart: data is FormData),
+    );
   }
 
   Future<Response<T>> put<T>(String path, {Object? data}) async {
-    return _dio.put<T>(path, data: data, options: await _authorizedOptions());
+    return _dio.put<T>(
+      path,
+      data: data,
+      options: await _authorizedOptions(isMultipart: data is FormData),
+    );
   }
 
   Future<Response<T>> delete<T>(String path, {Object? data}) async {
@@ -67,12 +76,17 @@ class ApiClient {
     );
   }
 
-  Future<Options> _authorizedOptions() async {
+  Future<Options> _authorizedOptions({bool isMultipart = false}) async {
     final accessToken = await _storage.getAccessToken();
     if (accessToken == null || accessToken.isEmpty) {
       throw StateError('You must be signed in to access this data.');
     }
 
-    return Options(headers: {'Authorization': 'Bearer $accessToken'});
+    return Options(
+      contentType: isMultipart
+          ? Headers.multipartFormDataContentType
+          : Headers.jsonContentType,
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
   }
 }

@@ -213,11 +213,16 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
+        title: const Row(
           children: [
-            const DermiAvatar(radius: 16),
-            const SizedBox(width: 10),
-            const Text('Chat with Dermi'),
+            DermiAvatar(radius: 16),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Chat with Dermi',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         actions: [

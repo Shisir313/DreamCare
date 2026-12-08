@@ -113,8 +113,13 @@ class _Card3DState extends State<Card3D> {
   double _rotateX = 0.0;
   double _rotateY = 0.0;
 
-  void _updateRotation(PointerEvent event, Size size) {
-    if (!widget.enableTilt) return;
+  void _updateRotation(PointerEvent event, Size? size) {
+    if (!widget.enableTilt ||
+        size == null ||
+        size.width == 0 ||
+        size.height == 0) {
+      return;
+    }
 
     final dx = (event.localPosition.dx - size.width / 2) / size.width;
     final dy = (event.localPosition.dy - size.height / 2) / size.height;
