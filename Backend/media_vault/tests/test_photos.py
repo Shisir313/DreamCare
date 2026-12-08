@@ -1,9 +1,11 @@
 """Tests for face photo uploads, EXIF stripping, signed URLs, and audit logging."""
 
 import io
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
@@ -13,6 +15,7 @@ from rest_framework.test import APIClient
 from consent.models import ConsentPolicy, ConsentRecord
 from consent.services import initialize_default_policies
 from media_vault.models import FacePhoto, PhotoAccessAuditLog, PhotoAngle
+from media_vault.storage import PrivatePhotoStorage
 
 User = get_user_model()
 
@@ -158,3 +161,61 @@ def test_signed_url_streaming_and_access_audit(api_client, user_a, user_b):
     api_client.force_authenticate(user=user_b)
     unauthorized_resp = api_client.get(url_endpoint)
     assert unauthorized_resp.status_code == status.HTTP_403_FORBIDDEN
+
+
+def test_cloudinary_storage_uses_authenticated_assets(settings, monkeypatch):
+    settings.CLOUDINARY_URL = "cloudinary://api-key:api-secret@example-cloud"
+    monkeypatch.setenv("CLOUDINARY_URL", settings.CLOUDINARY_URL)
+    storage = PrivatePhotoStorage()
+
+    local_name = storage.local_storage.save(
+        "vault/photos/legacy.jpg",
+        ContentFile(b"existing local photo", name="legacy.jpg"),
+    )
+    assert storage.open(local_name).read() == b"existing local photo"
+
+    with patch(
+        "cloudinary.uploader.upload",
+        return_value={"public_id": "dc/vault/photos/sample", "format": "jpg"},
+    ) as upload:
+        name = storage.save(
+            "vault/photos/sample.jpg",
+            ContentFile(b"sanitized photo", name="sample.jpg"),
+        )
+
+    assert name == "cloudinary/dc/vault/photos/sample.jpg"
+    assert upload.call_args.kwargs["type"] == "authenticated"
+    assert upload.call_args.kwargs["resource_type"] == "image"
+
+    response = MagicMock()
+    response.__enter__.return_value.read.return_value = b"private photo bytes"
+    with (
+        patch("cloudinary.CloudinaryImage") as image,
+        patch("media_vault.storage.urlopen", return_value=response) as urlopen,
+    ):
+        image.return_value.build_url.return_value = "https://signed-cloudinary-url"
+        image_file = storage.open(name)
+
+    image.return_value.build_url.assert_called_once_with(
+        format="jpg",
+        type="authenticated",
+        sign_url=True,
+        secure=True,
+    )
+    urlopen.assert_called_once_with("https://signed-cloudinary-url", timeout=30)
+    assert image_file.read() == b"private photo bytes"
+
+    with pytest.raises(NotImplementedError):
+        storage.url(name)
+
+    with patch(
+        "cloudinary.uploader.destroy",
+        return_value={"result": "ok"},
+    ) as destroy:
+        storage.delete(name)
+    destroy.assert_called_once_with(
+        "dc/vault/photos/sample",
+        resource_type="image",
+        type="authenticated",
+        invalidate=True,
+    )

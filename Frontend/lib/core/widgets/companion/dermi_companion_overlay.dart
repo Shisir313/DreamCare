@@ -39,7 +39,7 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
   Timer? _speechBubbleTimer;
   String _lastRoute = '';
   bool _isMuted = false;
-  bool _isMinimized = false;
+  final bool _isMinimized = false;
 
   @override
   void initState() {
@@ -101,17 +101,17 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
 
     String screenTip;
     if (route.contains('doctor')) {
-      screenTip = "Top Nepal dermatologists are here! 🩺 Need help picking?";
+      screenTip = 'Top Nepal dermatologists are here! 🩺 Need help picking?';
     } else if (route.contains('prescription')) {
-      screenTip = "Here are your active prescriptions! Take them on time! 💊";
+      screenTip = 'Here are your active prescriptions! Take them on time! 💊';
     } else if (route.contains('progress')) {
-      screenTip = "Tracking your skin journey? Consistency is your superpower! 📸✨";
+      screenTip = 'Tracking your skin journey? Consistency is your superpower! 📸✨';
     } else if (route.contains('membership')) {
-      screenTip = "Unlock unlimited doctor consultations with our plans! 🌟";
+      screenTip = 'Unlock unlimited doctor consultations with our plans! 🌟';
     } else if (route.contains('profile')) {
-      screenTip = "Your skin profile & settings are saved right here! 🌿";
+      screenTip = 'Your skin profile & settings are saved right here! 🌿';
     } else if (route.contains('onboarding')) {
-      screenTip = "Tell me about your skin goals so I can tailor your routine! 🌸";
+      screenTip = 'Tell me about your skin goals so I can tailor your routine! 🌸';
     } else {
       screenTip = "Welcome to your skin hub! Don't forget your water glass today! 💧";
     }
@@ -288,7 +288,7 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
                           : Text(
                               localAnswer ??
                                   _currentSpeechText ??
-                                  "Hi friend! I follow you everywhere in DermaCare! Ask me anything about this screen or your skin! 🌸✨",
+                                  'Hi friend! I follow you everywhere in DermaCare! Ask me anything about this screen or your skin! 🌸✨',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 height: 1.4,
                                 color: colorScheme.onSurface,
@@ -303,10 +303,10 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
-                          _buildQuickPill("💧 Log Water", () async {
+                          _buildQuickPill('💧 Log Water', () async {
                             setModalState(() => isThinking = true);
                             final ans = await _assistant.processCommand(
-                              "I drank a glass of water",
+                              'I drank a glass of water',
                               currentRoute: _lastRoute,
                             );
                             setModalState(() {
@@ -315,10 +315,10 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
                             });
                             if (!_isMuted) _assistant.speak(ans);
                           }, colorScheme),
-                          _buildQuickPill("✨ Screen Tip", () async {
+                          _buildQuickPill('✨ Screen Tip', () async {
                             setModalState(() => isThinking = true);
                             final ans = await _assistant.processCommand(
-                              "explain what I can do on this screen",
+                              'explain what I can do on this screen',
                               currentRoute: _lastRoute,
                             );
                             setModalState(() {
@@ -327,10 +327,10 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
                             });
                             if (!_isMuted) _assistant.speak(ans);
                           }, colorScheme),
-                          _buildQuickPill("🩺 Find Doctor", () async {
+                          _buildQuickPill('🩺 Find Doctor', () async {
                             setModalState(() => isThinking = true);
                             final ans = await _assistant.processCommand(
-                              "I need a dermatologist in Nepal",
+                              'I need a dermatologist in Nepal',
                               currentRoute: _lastRoute,
                             );
                             setModalState(() {
@@ -339,10 +339,10 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
                             });
                             if (!_isMuted) _assistant.speak(ans);
                           }, colorScheme),
-                          _buildQuickPill("🌸 Glow Tip", () async {
+                          _buildQuickPill('🌸 Glow Tip', () async {
                             setModalState(() => isThinking = true);
                             final ans = await _assistant.processCommand(
-                              "give me a skincare tip",
+                              'give me a skincare tip',
                               currentRoute: _lastRoute,
                             );
                             setModalState(() {

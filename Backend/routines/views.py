@@ -6,7 +6,6 @@ from rest_framework import fields, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from consent.permissions import HasCurrentConsent
 from routines.models import HydrationGoal, ReminderPreference, UserRoutine
 from routines.serializers import (
     CalculateHydrationRequestSerializer,
@@ -24,13 +23,14 @@ from routines.services import (
     get_local_kathmandu_date,
     log_water_intake,
     toggle_routine_task,
+    undo_last_water_intake,
 )
 
 
 class GenerateRoutineView(APIView):
     """Evaluate versioned recommendation rules and provision user routine."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Generate Personalized Routine",
@@ -47,7 +47,7 @@ class GenerateRoutineView(APIView):
 class CurrentRoutineView(APIView):
     """Retrieve current active routine with task completion flags for today."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Get Current Active Routine",
@@ -70,7 +70,7 @@ class CurrentRoutineView(APIView):
 class ToggleTaskView(APIView):
     """Toggle routine task completion for today's calendar date in Asia/Kathmandu."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Toggle Routine Task Completion",
@@ -103,7 +103,7 @@ class ToggleTaskView(APIView):
 class DailySummaryView(APIView):
     """Aggregated daily progress summary for home dashboard."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Get Daily Progress Summary",
@@ -128,7 +128,7 @@ class DailySummaryView(APIView):
 class HydrationGoalView(APIView):
     """Retrieve current user's hydration target and scientific citation."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Get Hydration Target",
@@ -164,7 +164,7 @@ class HydrationGoalView(APIView):
 class CalculateHydrationGoalView(APIView):
     """Calculate and set hydration target using weight formula."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Recalculate Hydration Goal",
@@ -185,7 +185,7 @@ class CalculateHydrationGoalView(APIView):
 class LogWaterIntakeView(APIView):
     """Log water intake (+1 glass / 250ml)."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Log Water Intake",
@@ -209,11 +209,35 @@ class LogWaterIntakeView(APIView):
             {"status": "success", "glassesLogged": glasses}, status=status.HTTP_201_CREATED
         )
 
+    @extend_schema(
+        summary="Undo Last Water Intake",
+        description="Removes one glass from the most recent water intake event for today.",
+        responses={
+            200: inline_serializer(
+                name="UndoWaterIntakeResponse",
+                fields={"status": fields.CharField(), "glassesRemoved": fields.IntegerField()},
+            ),
+            404: None,
+        },
+        tags=["Hydration"],
+    )
+    def delete(self, request):
+        if not undo_last_water_intake(user=request.user):
+            return Response(
+                {"detail": "No water intake to undo today."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(
+            {"status": "success", "glassesRemoved": 1},
+            status=status.HTTP_200_OK,
+        )
+
 
 class TodayWaterIntakeView(APIView):
     """Retrieve today's water tracking model matching Flutter's WaterTracking format."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Get Today's Water Tracking",
@@ -246,7 +270,7 @@ class TodayWaterIntakeView(APIView):
 class ReminderPreferencesView(APIView):
     """Get or update routine and hydration reminder time preferences."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
     serializer_class = ReminderPreferenceSerializer
 
     @extend_schema(

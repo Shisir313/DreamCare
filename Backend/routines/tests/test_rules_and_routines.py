@@ -139,6 +139,42 @@ def test_hydration_formula_and_daily_logging(api_client, patient_user):
 
 
 @pytest.mark.django_db
+def test_home_routine_and_hydration_work_without_consent(api_client, patient_user):
+    api_client.force_authenticate(user=patient_user)
+    ConsentRecord.objects.filter(user=patient_user).delete()
+    SkinProfile.objects.create(user=patient_user, skin_type=SkinType.COMBINATION)
+
+    routine_response = api_client.get(reverse("api_v1:routines:current_routine"))
+    hydration_response = api_client.get(reverse("api_v1:today_water_direct"))
+
+    assert routine_response.status_code == status.HTTP_200_OK
+    assert hydration_response.status_code == status.HTTP_200_OK
+
+
+@pytest.mark.django_db
+def test_hydration_log_can_undo_one_glass_at_a_time(api_client, patient_user):
+    api_client.force_authenticate(user=patient_user)
+    log_url = reverse("api_v1:log_water_intake_direct")
+    today_url = reverse("api_v1:today_water_direct")
+
+    assert api_client.post(log_url, {"glasses": 2}, format="json").status_code == (
+        status.HTTP_201_CREATED
+    )
+
+    undo_response = api_client.delete(log_url)
+    assert undo_response.status_code == status.HTTP_200_OK
+    assert undo_response.json()["glassesRemoved"] == 1
+    assert api_client.get(today_url).json()["glassesCompleted"] == 1
+
+    assert api_client.delete(log_url).status_code == status.HTTP_200_OK
+    today_data = api_client.get(today_url).json()
+    assert today_data["glassesCompleted"] == 0
+    assert today_data["timestamps"] == []
+
+    assert api_client.delete(log_url).status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.django_db
 def test_patient_can_save_selected_hydration_goal(api_client, patient_user):
     api_client.force_authenticate(user=patient_user)
 

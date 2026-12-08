@@ -7,6 +7,7 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/reset_password_screen.dart';
+import '../../features/auth/domain/models/login_request_simple.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/membership/presentation/screens/membership_plans_screen.dart';
 import '../../features/membership/presentation/screens/payment_screen.dart';
@@ -105,6 +106,13 @@ class AppRouter {
       builder: (context, state) => const DoctorDashboardScreen(),
     ),
     GoRoute(
+      path: RouteNames.doctorPrescriptionDetail,
+      name: 'doctor-prescription-details',
+      builder: (context, state) => PrescriptionDetailsScreen(
+        prescriptionId: state.pathParameters['prescriptionId']!,
+      ),
+    ),
+    GoRoute(
       path: '/appointments/:appointmentId/video',
       name: 'video-call',
       builder: (context, state) => VideoCallScreen(
@@ -117,7 +125,9 @@ class AppRouter {
     GoRoute(
       path: '/onboarding/welcome',
       name: 'onboarding-welcome',
-      builder: (context, state) => const RegistrationProfileWizardScreen(),
+      builder: (context, state) => RegistrationProfileWizardScreen(
+        registrationRequest: state.extra as RegisterRequest?,
+      ),
     ),
     GoRoute(
       path: '/onboarding/skin-profile',

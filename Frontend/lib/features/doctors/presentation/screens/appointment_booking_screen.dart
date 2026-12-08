@@ -1,32 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
-import '../../domain/models/doctor.dart';
-import '../../domain/models/appointment.dart';
 import '../../data/repositories/appointment_repository.dart';
 import '../../data/repositories/doctor_repository.dart';
+import '../../../membership/data/repositories/membership_repository.dart';
+import '../../../membership/domain/models/membership_data.dart';
+import '../../domain/models/appointment.dart';
+import '../../domain/models/doctor.dart';
 
 /// Appointment booking screen with calendar and time slots
 class AppointmentBookingScreen extends StatefulWidget {
-  const AppointmentBookingScreen({
-    required this.doctorId,
-    super.key,
-  });
+  const AppointmentBookingScreen({required this.doctorId, super.key});
 
   final String doctorId;
 
   @override
-  State<AppointmentBookingScreen> createState() => _AppointmentBookingScreenState();
+  State<AppointmentBookingScreen> createState() =>
+      _AppointmentBookingScreenState();
 }
 
 class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
   final _doctorRepository = DoctorRepository();
   final _appointmentRepository = AppointmentRepository();
+  final _membershipRepository = MembershipRepository(apiClient: ApiClient());
   final _symptomsController = TextEditingController();
-  
+
   Doctor? _doctor;
+  MembershipRecord? _membership;
   DateTime _selectedDate = DateTime.now();
   TimeSlot? _selectedSlot;
   List<TimeSlot> _availableSlots = [];
@@ -57,9 +60,11 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
         widget.doctorId,
         _selectedDate,
       );
+      final membership = await _membershipRepository.getCurrentMembership();
       if (!mounted) return;
       setState(() {
         _doctor = doctor;
+        _membership = membership;
         _availableSlots = slots;
         _error = null;
         _isLoading = false;
@@ -71,6 +76,13 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  bool get _trialCoversConsultation {
+    final membership = _membership;
+    return membership != null &&
+        membership.plan.code == 'free_trial' &&
+        membership.isCurrentlyActive;
   }
 
   Future<void> _loadSlots(DateTime date) async {
@@ -109,13 +121,18 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
       final appointment = await _appointmentRepository.bookAppointment(
         slotId: _selectedSlot!.id,
         type: _selectedType,
-        symptoms: _symptomsController.text.isEmpty ? null : _symptomsController.text,
+        symptoms: _symptomsController.text.isEmpty
+            ? null
+            : _symptomsController.text,
       );
 
       if (!mounted) return;
 
       // Navigate to confirmation
-      context.go('/appointments/${appointment.id}/confirmed', extra: appointment);
+      context.go(
+        '/appointments/${appointment.id}/confirmed',
+        extra: appointment,
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -150,7 +167,10 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Unable to load booking data: $_error', textAlign: TextAlign.center),
+                Text(
+                  'Unable to load booking data: $_error',
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: AppSpacing.md),
                 FilledButton(onPressed: _loadData, child: const Text('Retry')),
               ],
@@ -169,9 +189,7 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
     final doctor = _doctor!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Book Appointment'),
-      ),
+      appBar: AppBar(title: const Text('Book Appointment')),
       body: Column(
         children: [
           Expanded(
@@ -195,9 +213,8 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                             child: doctor.photoUrl == null
                                 ? Text(
                                     _initials(doctor.name),
-                                    style: theme.textTheme.titleMedium?.copyWith(
-                                      color: colorScheme.primary,
-                                    ),
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(color: colorScheme.primary),
                                   )
                                 : null,
                           ),
@@ -222,7 +239,9 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                             ),
                           ),
                           Text(
-                            doctor.feeText,
+                            _trialCoversConsultation
+                                ? 'Free trial'
+                                : doctor.feeText,
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: colorScheme.primary,
                               fontWeight: FontWeight.bold,
@@ -248,7 +267,9 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                         child: _AppointmentTypeCard(
                           type: AppointmentType.video,
                           isSelected: _selectedType == AppointmentType.video,
-                          onTap: () => setState(() => _selectedType = AppointmentType.video),
+                          onTap: () => setState(
+                            () => _selectedType = AppointmentType.video,
+                          ),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -256,7 +277,9 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                         child: _AppointmentTypeCard(
                           type: AppointmentType.inPerson,
                           isSelected: _selectedType == AppointmentType.inPerson,
-                          onTap: () => setState(() => _selectedType = AppointmentType.inPerson),
+                          onTap: () => setState(
+                            () => _selectedType = AppointmentType.inPerson,
+                          ),
                         ),
                       ),
                     ],
@@ -280,7 +303,8 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                           const SizedBox(width: AppSpacing.sm),
                       itemBuilder: (context, index) {
                         final date = DateTime.now().add(Duration(days: index));
-                        final isSelected = _selectedDate.year == date.year &&
+                        final isSelected =
+                            _selectedDate.year == date.year &&
                             _selectedDate.month == date.month &&
                             _selectedDate.day == date.day;
 
@@ -387,12 +411,11 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        Text('Total:', style: theme.textTheme.titleMedium),
                         Text(
-                          'Total:',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        Text(
-                          doctor.feeText,
+                          _trialCoversConsultation
+                              ? 'Rs 0 (free trial)'
+                              : doctor.feeText,
                           style: theme.textTheme.titleLarge?.copyWith(
                             color: colorScheme.primary,
                             fontWeight: FontWeight.bold,
@@ -404,7 +427,8 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                   ],
                   PrimaryButton(
                     label: 'Confirm Booking',
-                    onPressed: _selectedSlot == null ||
+                    onPressed:
+                        _selectedSlot == null ||
                             _selectedSlot!.id.isEmpty ||
                             _isBooking
                         ? null
@@ -451,7 +475,9 @@ class _AppointmentTypeCard extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: isSelected ? colorScheme.primaryContainer : colorScheme.surface,
+          color: isSelected
+              ? colorScheme.primaryContainer
+              : colorScheme.surface,
           borderRadius: BorderRadius.circular(AppRadius.medium),
           border: Border.all(
             color: isSelected ? colorScheme.primary : colorScheme.outline,
@@ -461,7 +487,9 @@ class _AppointmentTypeCard extends StatelessWidget {
         child: Column(
           children: [
             Icon(
-              type == AppointmentType.video ? Icons.videocam : Icons.location_on,
+              type == AppointmentType.video
+                  ? Icons.videocam
+                  : Icons.location_on,
               color: isSelected ? colorScheme.primary : colorScheme.onSurface,
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -518,14 +546,18 @@ class _DateCard extends StatelessWidget {
             Text(
               dayName,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: isSelected ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
+                color: isSelected
+                    ? colorScheme.onPrimary
+                    : colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               '${date.day}',
               style: theme.textTheme.titleLarge?.copyWith(
-                color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
+                color: isSelected
+                    ? colorScheme.onPrimary
+                    : colorScheme.onSurface,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -565,15 +597,15 @@ class _TimeSlotChip extends StatelessWidget {
           color: !slot.isAvailable
               ? colorScheme.surfaceContainerHighest
               : isSelected
-                  ? colorScheme.primary
-                  : colorScheme.surface,
+              ? colorScheme.primary
+              : colorScheme.surface,
           borderRadius: BorderRadius.circular(AppRadius.medium),
           border: Border.all(
             color: !slot.isAvailable
                 ? colorScheme.outline.withValues(alpha: 0.3)
                 : isSelected
-                    ? colorScheme.primary
-                    : colorScheme.outline,
+                ? colorScheme.primary
+                : colorScheme.outline,
           ),
         ),
         child: Text(
@@ -582,8 +614,8 @@ class _TimeSlotChip extends StatelessWidget {
             color: !slot.isAvailable
                 ? colorScheme.onSurfaceVariant
                 : isSelected
-                    ? colorScheme.onPrimary
-                    : colorScheme.onSurface,
+                ? colorScheme.onPrimary
+                : colorScheme.onSurface,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             decoration: !slot.isAvailable ? TextDecoration.lineThrough : null,
           ),

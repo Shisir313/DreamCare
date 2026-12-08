@@ -234,7 +234,7 @@ class WavePainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final path = Path();
-    final waveHeight = 10.0;
+    const waveHeight = 10.0;
     final waveLength = size.width / 2;
 
     path.moveTo(0, waveHeight * 2);

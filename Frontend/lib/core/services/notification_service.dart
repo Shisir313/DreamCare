@@ -183,7 +183,10 @@ class NotificationService {
   }
 
   // Show immediate notification (when glass is completed)
-  Future<void> showGlassCompletedNotification(int glassNumber) async {
+  Future<void> showGlassCompletedNotification(
+    int glassNumber,
+    int dailyGoal,
+  ) async {
     if (!_notificationsEnabled) return;
     const androidDetails = AndroidNotificationDetails(
       'water_achievement',
@@ -205,7 +208,7 @@ class NotificationService {
     await _notifications.show(
       id: 1000 + glassNumber,
       title: '🎉 Great Job!',
-      body: 'You completed glass $glassNumber of 8! Keep it up!',
+      body: 'You completed glass $glassNumber of $dailyGoal! Keep it up!',
       notificationDetails: details,
     );
   }

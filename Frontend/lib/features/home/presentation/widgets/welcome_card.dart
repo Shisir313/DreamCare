@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/character/dermi_character.dart';
+import '../../../../core/widgets/profile_avatar.dart';
+import '../../../auth/domain/models/user_simple.dart';
 
 /// Welcome card showing greeting and date with animations
 class WelcomeCard extends StatelessWidget {
-  const WelcomeCard({required this.userName, super.key});
+  const WelcomeCard({required this.user, super.key});
 
-  final String userName;
+  final User? user;
 
   String _getGreeting() {
     final hour = DateTime.now().hour;
@@ -41,6 +42,7 @@ class WelcomeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final userName = user?.displayName ?? 'User';
 
     return Container(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -64,34 +66,10 @@ class WelcomeCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Animated Avatar
-              Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [colorScheme.primary, colorScheme.secondary],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: colorScheme.primary.withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Text(
-                        userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+              ProfileAvatar(
+                    displayName: userName,
+                    photoUrl: user?.profilePhotoUrl,
+                    radius: 30,
                   )
                   .animate()
                   .scale(duration: 600.ms, curve: Curves.elasticOut)
@@ -157,7 +135,9 @@ class WelcomeCard extends StatelessWidget {
               Tooltip(
                 message: 'Your skin companion Dermi ✨',
                 child: const DermiAvatar(radius: 22)
-                    .animate(onPlay: (controller) => controller.repeat(reverse: true))
+                    .animate(
+                      onPlay: (controller) => controller.repeat(reverse: true),
+                    )
                     .moveY(
                       duration: 1800.ms,
                       begin: 0,
@@ -165,7 +145,11 @@ class WelcomeCard extends StatelessWidget {
                       curve: Curves.easeInOut,
                     )
                     .animate()
-                    .scale(delay: 500.ms, duration: 600.ms, curve: Curves.elasticOut),
+                    .scale(
+                      delay: 500.ms,
+                      duration: 600.ms,
+                      curve: Curves.elasticOut,
+                    ),
               ),
             ],
           ),

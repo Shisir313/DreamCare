@@ -8,7 +8,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from consent.permissions import HasCurrentConsent
 from memberships.models import Membership
 from payments.models import PaymentOrder
 from payments.serializers import (
@@ -28,7 +27,7 @@ from payments.services import (
 class CreateOrderView(APIView):
     """Create a payment order with client idempotency key."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Create Payment Order",
@@ -69,7 +68,7 @@ class CreateOrderView(APIView):
 class InitiateCheckoutView(APIView):
     """Initiate checkout payload or URL for eSewa or Khalti."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Initiate Gateway Checkout",

@@ -56,6 +56,39 @@ void main() {
 
     expect(find.text('Enable Notifications'), findsOneWidget);
   });
+
+  testWidgets('undo button removes the most recently logged glass', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          waterTrackingProvider.overrideWith(_FakeWaterTrackingNotifier.new),
+        ],
+        child: const MaterialApp(home: Scaffold(body: HydrationCardEnhanced())),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byType(AnimatedWaterGlass));
+    await tester.pump();
+    final completedCount = find.descendant(
+      of: find.byKey(const ValueKey('hydration-completed-stat')),
+      matching: find.text('1'),
+    );
+    expect(completedCount, findsOneWidget);
+
+    await tester.tap(find.text('Undo last glass'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('hydration-completed-stat')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
+  });
 }
 
 class _WaterGlassHarness extends StatefulWidget {
@@ -91,6 +124,23 @@ class _FakeWaterTrackingNotifier extends WaterTrackingNotifier {
 
   @override
   bool get remindersEnabled => _remindersEnabled;
+
+  @override
+  Future<void> addGlass() async {
+    final tracking = state.requireValue;
+    state = AsyncData(
+      tracking.copyWith(glassesCompleted: tracking.glassesCompleted + 1),
+    );
+  }
+
+  @override
+  Future<void> undoLastGlass() async {
+    final tracking = state.requireValue;
+    if (tracking.glassesCompleted == 0) return;
+    state = AsyncData(
+      tracking.copyWith(glassesCompleted: tracking.glassesCompleted - 1),
+    );
+  }
 
   @override
   Future<void> enableReminders() async {

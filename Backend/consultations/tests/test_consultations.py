@@ -24,7 +24,7 @@ from consultations.services import (
     reschedule_appointment,
 )
 from memberships.models import Membership, MembershipStatus, Plan, PlanCode
-from memberships.services import seed_default_plans
+from memberships.services import grant_free_trial, seed_default_plans
 
 
 @pytest.fixture
@@ -172,6 +172,35 @@ def test_book_appointment_consumes_entitlement(patient_user, active_membership, 
 
     active_membership.refresh_from_db()
     assert active_membership.consultations_remaining == 0
+
+
+@pytest.mark.django_db
+def test_free_trial_allows_appointment_booking_without_payment(patient_user, slot):
+    trial = grant_free_trial(patient_user)
+
+    appointment = book_appointment(
+        patient=patient_user,
+        slot_id=slot.id,
+        symptoms="Dry skin",
+    )
+
+    assert appointment.status == AppointmentStatus.CONFIRMED
+    assert appointment.fee_paisa == 0
+
+    next_slot = AvailabilitySlot.objects.create(
+        dermatologist=slot.dermatologist,
+        start_time=slot.start_time + timedelta(days=1),
+        end_time=slot.end_time + timedelta(days=1),
+    )
+    second_appointment = book_appointment(
+        patient=patient_user,
+        slot_id=next_slot.id,
+        symptoms="Follow-up",
+    )
+
+    assert second_appointment.fee_paisa == 0
+    trial.refresh_from_db()
+    assert trial.consultations_remaining == 0
 
 
 @pytest.mark.django_db

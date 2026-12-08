@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -22,6 +23,10 @@ class VoiceAssistantService {
   bool _isSpeaking = false;
   bool _isInitialized = false;
   bool _hasMicPermission = false;
+  Completer<String?>? _listenCompleter;
+  Timer? _listenSafetyTimer;
+  Timer? _statusFinishTimer;
+  String _recognizedWords = '';
 
   bool get isListening => _isListening;
   bool get isSpeaking => _isSpeaking;
@@ -63,20 +68,7 @@ class VoiceAssistantService {
 
       // 3. Initialize Speech-to-Text
       if (_hasMicPermission) {
-        _isInitialized = await _speech.initialize(
-          onError: (error) {
-            debugPrint('Speech recognition error: ${error.errorMsg}');
-            _isListening = false;
-            isListeningNotifier.value = false;
-          },
-          onStatus: (status) {
-            debugPrint('Speech status: $status');
-            if (status == 'done' || status == 'notListening') {
-              _isListening = false;
-              isListeningNotifier.value = false;
-            }
-          },
-        );
+        _isInitialized = await _initializeSpeechRecognition();
       } else {
         _isInitialized = true;
       }
@@ -123,9 +115,16 @@ class VoiceAssistantService {
   }
 
   /// Listen for user voice and return recognized text cleanly
-  Future<String?> listen({Duration timeout = const Duration(seconds: 5)}) async {
+  Future<String?> listen({
+    Duration timeout = const Duration(minutes: 1),
+    Duration pauseFor = const Duration(milliseconds: 2500),
+  }) async {
     if (!_isInitialized) {
       await initialize();
+    }
+
+    if (_listenCompleter != null && !_listenCompleter!.isCompleted) {
+      return _listenCompleter!.future;
     }
 
     // Check permission again if not granted initially
@@ -133,56 +132,100 @@ class VoiceAssistantService {
       final status = await Permission.microphone.request();
       _hasMicPermission = status.isGranted;
       if (!_hasMicPermission) return null;
-      await _speech.initialize();
+      _isInitialized = await _initializeSpeechRecognition();
     }
 
-    if (!_speech.isAvailable) {
+    if (!_isInitialized || !_speech.isAvailable) {
       return null;
     }
 
     final completer = Completer<String?>();
-    String recognizedWords = '';
+    _listenCompleter = completer;
+    _recognizedWords = '';
 
     _isListening = true;
     isListeningNotifier.value = true;
 
-    Timer? safetyTimer;
-
-    await _speech.listen(
-      onResult: (result) {
-        recognizedWords = result.recognizedWords;
-        // If final recognized speech is received, complete immediately
-        if (result.finalResult && !completer.isCompleted) {
-          safetyTimer?.cancel();
-          _isListening = false;
-          isListeningNotifier.value = false;
-          completer.complete(recognizedWords.trim());
-        }
-      },
-      listenFor: timeout,
-      pauseFor: const Duration(seconds: 2),
-      partialResults: true,
-      cancelOnError: true,
-    );
-
-    // Timeout safety fallback
-    safetyTimer = Timer(timeout + const Duration(seconds: 1), () {
-      if (!completer.isCompleted) {
-        _isListening = false;
-        isListeningNotifier.value = false;
-        _speech.stop();
-        completer.complete(recognizedWords.trim().isEmpty ? null : recognizedWords.trim());
-      }
+    _listenSafetyTimer?.cancel();
+    _listenSafetyTimer = Timer(timeout + const Duration(seconds: 2), () {
+      unawaited(_stopSpeechRecognition());
+      _finishListening();
     });
+
+    try {
+      await _speech.listen(
+        onResult: (result) {
+          _recognizedWords = result.recognizedWords;
+          if (result.finalResult) {
+            _finishListening();
+          }
+        },
+        listenOptions: stt.SpeechListenOptions(
+          listenFor: timeout,
+          pauseFor: pauseFor,
+          partialResults: true,
+          cancelOnError: true,
+          listenMode: stt.ListenMode.dictation,
+        ),
+      );
+    } catch (error) {
+      debugPrint('Unable to start speech recognition: $error');
+      _finishListening();
+    }
 
     return completer.future;
   }
 
   /// Stop listening immediately
   void stopListening() {
-    _speech.stop();
+    if (_listenCompleter == null || _listenCompleter!.isCompleted) return;
+    unawaited(_stopSpeechRecognition());
+    _finishListening();
+  }
+
+  void _finishListening() {
+    final completer = _listenCompleter;
+    if (completer == null || completer.isCompleted) return;
+
+    _listenSafetyTimer?.cancel();
+    _statusFinishTimer?.cancel();
+    _listenCompleter = null;
     _isListening = false;
     isListeningNotifier.value = false;
+
+    final words = _recognizedWords.trim();
+    completer.complete(words.isEmpty ? null : words);
+  }
+
+  Future<void> _stopSpeechRecognition() async {
+    try {
+      await _speech.stop();
+    } catch (error) {
+      debugPrint('Speech recognition stop error: $error');
+    }
+  }
+
+  Future<bool> _initializeSpeechRecognition() {
+    return _speech.initialize(
+      onError: (error) {
+        debugPrint('Speech recognition error: ${error.errorMsg}');
+        _finishListening();
+      },
+      onStatus: (status) {
+        debugPrint('Speech status: $status');
+        if (status == 'done' || status == 'notListening') {
+          _isListening = false;
+          isListeningNotifier.value = false;
+          if (_listenCompleter != null && !_listenCompleter!.isCompleted) {
+            _statusFinishTimer?.cancel();
+            _statusFinishTimer = Timer(
+              const Duration(milliseconds: 250),
+              _finishListening,
+            );
+          }
+        }
+      },
+    );
   }
 
   /// Process command through the conversational Skincare AI Engine

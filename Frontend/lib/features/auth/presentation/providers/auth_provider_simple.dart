@@ -77,6 +77,12 @@ class Auth extends _$Auth {
     state = state.copyWith(user: user.copyWith(isOnboarded: true));
   }
 
+  void updateProfilePhoto(String photoUrl) {
+    final user = state.user;
+    if (user == null) return;
+    state = state.copyWith(user: user.copyWith(profilePhotoUrl: photoUrl));
+  }
+
   Future<Result<bool>> restoreSession() async {
     state = state.copyWith(isLoading: true, clearError: true);
 

@@ -5,7 +5,6 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from consent.permissions import HasCurrentConsent
 from profiles.models import LifestyleProfile, SkinProfile
 from profiles.serializers import LifestyleProfileSerializer, SkinProfileSerializer
 
@@ -13,12 +12,12 @@ from profiles.serializers import LifestyleProfileSerializer, SkinProfileSerializ
 class SkinProfileView(APIView):
     """Retrieve or update skin profile for current patient."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
     serializer_class = SkinProfileSerializer
 
     @extend_schema(
         summary="Get Skin Profile",
-        description="Returns skin profile attributes, concerns, and routine level. Requires active consent.",
+        description="Returns skin profile attributes, concerns, and routine level.",
         responses={200: SkinProfileSerializer},
         tags=["Profiles"],
     )
@@ -59,7 +58,7 @@ class SkinProfileView(APIView):
 class LifestyleProfileView(APIView):
     """Retrieve or update lifestyle attributes and measurements."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
     serializer_class = LifestyleProfileSerializer
 
     @extend_schema(

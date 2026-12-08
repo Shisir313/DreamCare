@@ -11,7 +11,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import UserRole
-from consent.permissions import HasCurrentConsent
 from consultations.models import (
     Appointment,
     AvailabilitySlot,
@@ -181,11 +180,11 @@ class CreateSlotView(APIView):
 class BookAppointmentView(APIView):
     """Book consultation appointment using active membership entitlement."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Book Appointment",
-        description="Atomically locks slot and decrements consultation entitlement from active membership.",
+        description="Atomically locks a slot and validates access through the active membership.",
         request=BookAppointmentRequestSerializer,
         responses={201: AppointmentSerializer},
         tags=["Consultations"],

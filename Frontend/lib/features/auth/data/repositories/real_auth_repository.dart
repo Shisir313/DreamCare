@@ -53,6 +53,7 @@ class RealAuthRepository implements AuthRepository {
         id: userJson['id']?.toString() ?? '',
         phone: userJson['phone']?.toString() ?? request.phone,
         name: userJson['name']?.toString() ?? '',
+        profilePhotoUrl: userJson['profile_photo_url']?.toString(),
         role: userJson['role']?.toString() ?? 'patient',
         email: userJson['email']?.toString(),
         dateOfBirth: userJson['date_of_birth'] != null
@@ -97,6 +98,7 @@ class RealAuthRepository implements AuthRepository {
         id: userJson['id']?.toString() ?? '',
         phone: userJson['phone']?.toString() ?? request.phone,
         name: userJson['name']?.toString() ?? request.name,
+        profilePhotoUrl: userJson['profile_photo_url']?.toString(),
         email: userJson['email']?.toString() ?? request.email,
         dateOfBirth: userJson['date_of_birth'] != null
             ? DateTime.tryParse(userJson['date_of_birth'].toString())
@@ -178,6 +180,7 @@ class RealAuthRepository implements AuthRepository {
         id: userJson['id']?.toString() ?? '',
         phone: userJson['phone']?.toString() ?? '',
         name: userJson['name']?.toString() ?? '',
+        profilePhotoUrl: userJson['profile_photo_url']?.toString(),
         role: userJson['role']?.toString() ?? 'patient',
         email: userJson['email']?.toString(),
         dateOfBirth: userJson['date_of_birth'] != null
@@ -217,6 +220,7 @@ class RealAuthRepository implements AuthRepository {
         id: userJson['id']?.toString() ?? '',
         phone: userJson['phone']?.toString() ?? '',
         name: userJson['name']?.toString() ?? '',
+        profilePhotoUrl: userJson['profile_photo_url']?.toString(),
         role: userJson['role']?.toString() ?? 'patient',
         email: userJson['email']?.toString(),
         dateOfBirth: userJson['date_of_birth'] != null
@@ -305,10 +309,15 @@ class RealAuthRepository implements AuthRepository {
       if (data is Map) {
         if (data.containsKey('error') && data['error'] is Map) {
           final errMap = data['error'] as Map;
+          final details = _errorDetails(errMap['details']);
+          final detailMessage = _extractDetailMessage(errMap['details']);
           return Failure(
-            message: errMap['message']?.toString() ?? 'Operation failed',
+            message:
+                detailMessage ??
+                errMap['message']?.toString() ??
+                'Operation failed',
             code: errMap['code']?.toString() ?? 'error',
-            details: _errorDetails(errMap['details']),
+            details: details,
           );
         }
         if (data.containsKey('message')) {
@@ -334,11 +343,10 @@ class RealAuthRepository implements AuthRepository {
           ApiConstants.baseUrl.startsWith('http://127.0.0.1:') ||
           ApiConstants.baseUrl.startsWith('http://localhost:');
       final setupHint = localApi
-          ? ' Start the backend and launch Android with run_frontend.bat to restore USB forwarding.'
+          ? ' Start the backend. For Android, run adb -s <device-id> reverse tcp:8000 tcp:8000, then relaunch the app.'
           : ' Check your internet connection and try again.';
       return Failure(
-        message:
-            'Cannot connect to ${ApiConstants.baseUrl}.$setupHint',
+        message: 'Cannot connect to ${ApiConstants.baseUrl}.$setupHint',
         code: 'connection_error',
       );
     }
@@ -349,5 +357,23 @@ class RealAuthRepository implements AuthRepository {
   Map<String, dynamic>? _errorDetails(Object? value) {
     if (value is! Map) return null;
     return value.map((key, value) => MapEntry(key.toString(), value));
+  }
+
+  String? _extractDetailMessage(Object? details) {
+    if (details is List && details.isNotEmpty) {
+      return details.first?.toString();
+    }
+    if (details is Map) {
+      for (final value in details.values) {
+        final extracted = _extractDetailMessage(value);
+        if (extracted != null && extracted.isNotEmpty) {
+          return extracted;
+        }
+      }
+    }
+    if (details is String && details.isNotEmpty) {
+      return details;
+    }
+    return null;
   }
 }

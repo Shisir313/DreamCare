@@ -183,6 +183,49 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserDataExportResponse'
           description: ''
+  /api/v1/auth/me/photo/:
+    get:
+      operationId: auth_me_photo_retrieve
+      description: Upload or stream the authenticated user's private profile photo.
+      summary: Get Current User Profile Photo
+      tags:
+      - Accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: No response body
+    post:
+      operationId: auth_me_photo_create
+      description: Upload or stream the authenticated user's private profile photo.
+      summary: Upload Current User Profile Photo
+      tags:
+      - Accounts
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProfilePhotoUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProfilePhotoUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+          description: ''
   /api/v1/auth/password/change/:
     post:
       operationId: auth_password_change_create
@@ -965,6 +1008,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/HydrationGoal'
           description: ''
+    put:
+      operationId: hydration_goal_update
+      description: Stores the patient's selected daily target in 250ml glasses.
+      summary: Set Hydration Target
+      tags:
+      - Hydration
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetHydrationGoalRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetHydrationGoalRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetHydrationGoalRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HydrationGoal'
+          description: ''
   /api/v1/hydration/goal/calculate/:
     post:
       operationId: hydration_goal_calculate_create
@@ -1019,6 +1089,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/LogWaterResponse'
           description: ''
+    delete:
+      operationId: hydration_log_destroy
+      description: Removes one glass from the most recent water intake event for today.
+      summary: Undo Last Water Intake
+      tags:
+      - Hydration
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoWaterIntakeResponse'
+          description: ''
+        '404':
+          description: No response body
   /api/v1/hydration/today/:
     get:
       operationId: hydration_today_retrieve
@@ -2016,6 +2103,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/HydrationGoal'
           description: ''
+    put:
+      operationId: routines_hydration_goal_update
+      description: Stores the patient's selected daily target in 250ml glasses.
+      summary: Set Hydration Target
+      tags:
+      - Hydration
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetHydrationGoalRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetHydrationGoalRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetHydrationGoalRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HydrationGoal'
+          description: ''
   /api/v1/routines/hydration/goal/calculate/:
     post:
       operationId: routines_hydration_goal_calculate_create
@@ -2070,6 +2184,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/LogWaterResponse'
           description: ''
+    delete:
+      operationId: routines_hydration_log_destroy
+      description: Removes one glass from the most recent water intake event for today.
+      summary: Undo Last Water Intake
+      tags:
+      - Hydration
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoWaterIntakeResponse'
+          description: ''
+        '404':
+          description: No response body
   /api/v1/routines/hydration/today/:
     get:
       operationId: routines_hydration_today_retrieve
@@ -2239,6 +2370,12 @@ components:
           type: string
           format: uuid
           readOnly: true
+        patientName:
+          type: string
+          readOnly: true
+        patientPhone:
+          type: string
+          readOnly: true
         dateTime:
           type: string
           format: date-time
@@ -2277,6 +2414,8 @@ components:
       - feePaisa
       - id
       - notes
+      - patientName
+      - patientPhone
       - roomChannel
       - status
       - symptoms
@@ -2340,7 +2479,7 @@ components:
         new_password:
           type: string
           writeOnly: true
-          minLength: 8
+          minLength: 1
       required:
       - current_password
       - new_password
@@ -3147,7 +3286,7 @@ components:
         new_password:
           type: string
           writeOnly: true
-          minLength: 8
+          minLength: 1
       required:
       - code
       - new_password
@@ -3234,6 +3373,15 @@ components:
         concerns:
           description: Primary concerns (e.g. acne, darkSpots, wrinkles, redness,
             dryness, oiliness)
+        allergies: {}
+        current_medications:
+          type: string
+        is_pregnant:
+          type: boolean
+        is_breastfeeding:
+          type: boolean
+        additional_notes:
+          type: string
         goals:
           description: User goals (e.g. clearSkin, evenTone, hydration, oilControl)
         routine_level:
@@ -3546,6 +3694,15 @@ components:
       - status
       - userId
       - version
+    ProfilePhotoUploadRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Profile image (JPEG, PNG, or WEBP; maximum 10MB)
+      required:
+      - file
     RegisterDeviceTokenRequestRequest:
       type: object
       properties:
@@ -3578,7 +3735,7 @@ components:
         password:
           type: string
           writeOnly: true
-          minLength: 8
+          minLength: 1
       required:
       - password
     ReminderPreference:
@@ -3675,9 +3832,8 @@ components:
           type: string
           maxLength: 100
         is_completed:
-          type: boolean
+          type: string
           readOnly: true
-          default: false
       required:
       - id
       - instructions
@@ -3693,6 +3849,15 @@ components:
           maxLength: 50
       required:
       - plan_code
+    SetHydrationGoalRequestRequest:
+      type: object
+      properties:
+        daily_goal_glasses:
+          type: integer
+          maximum: 16
+          minimum: 4
+      required:
+      - daily_goal_glasses
     SignedUrlResponse:
       type: object
       properties:
@@ -3743,6 +3908,15 @@ components:
         concerns:
           description: Primary concerns (e.g. acne, darkSpots, wrinkles, redness,
             dryness, oiliness)
+        allergies: {}
+        current_medications:
+          type: string
+        is_pregnant:
+          type: boolean
+        is_breastfeeding:
+          type: boolean
+        additional_notes:
+          type: string
         goals:
           description: User goals (e.g. clearSkin, evenTone, hydration, oilControl)
         routine_level:
@@ -3807,6 +3981,15 @@ components:
         concerns:
           description: Primary concerns (e.g. acne, darkSpots, wrinkles, redness,
             dryness, oiliness)
+        allergies: {}
+        current_medications:
+          type: string
+        is_pregnant:
+          type: boolean
+        is_breastfeeding:
+          type: boolean
+        additional_notes:
+          type: string
         goals:
           description: User goals (e.g. clearSkin, evenTone, hydration, oilControl)
         routine_level:
@@ -3939,6 +4122,16 @@ components:
       description: |-
         * `video` - Video Consultation
         * `in_person` - In-Person Visit
+    UndoWaterIntakeResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        glassesRemoved:
+          type: integer
+      required:
+      - glassesRemoved
+      - status
     UserDataExportResponse:
       type: object
       properties:
@@ -3969,6 +4162,10 @@ components:
           type: string
           description: Full legal or preferred name
           maxLength: 255
+        profile_photo_url:
+          type: string
+          nullable: true
+          readOnly: true
         role:
           allOf:
           - $ref: '#/components/schemas/RoleEnum'
@@ -4003,6 +4200,7 @@ components:
       - id
       - is_email_verified
       - is_onboarded
+      - profile_photo_url
       - role
     UserRoutine:
       type: object

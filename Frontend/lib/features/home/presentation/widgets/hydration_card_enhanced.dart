@@ -16,6 +16,24 @@ class HydrationCardEnhanced extends ConsumerStatefulWidget {
 class _HydrationCardEnhancedState extends ConsumerState<HydrationCardEnhanced> {
   bool? _remindersEnabled;
   bool _isUpdatingReminders = false;
+  bool _isUndoingGlass = false;
+
+  Future<void> _undoLastGlass() async {
+    setState(() => _isUndoingGlass = true);
+    try {
+      await ref.read(waterTrackingProvider.notifier).undoLastGlass();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Last glass removed')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not undo water intake: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isUndoingGlass = false);
+    }
+  }
 
   Future<void> _toggleReminders() async {
     final notifier = ref.read(waterTrackingProvider.notifier);
@@ -112,6 +130,7 @@ class _HydrationCardEnhancedState extends ConsumerState<HydrationCardEnhanced> {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     _StatItem(
+                      key: const ValueKey('hydration-completed-stat'),
                       icon: Icons.water_drop,
                       label: 'Completed',
                       value: '${tracking.glassesCompleted}',
@@ -135,6 +154,22 @@ class _HydrationCardEnhancedState extends ConsumerState<HydrationCardEnhanced> {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
+                    TextButton.icon(
+                      onPressed:
+                          tracking.glassesCompleted > 0 && !_isUndoingGlass
+                          ? _undoLastGlass
+                          : null,
+                      icon: _isUndoingGlass
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.undo, size: 18),
+                      label: Text(
+                        _isUndoingGlass ? 'Undoing...' : 'Undo last glass',
+                      ),
+                    ),
                     TextButton.icon(
                       onPressed: _isUpdatingReminders ? null : _toggleReminders,
                       icon: _isUpdatingReminders
@@ -186,6 +221,7 @@ class _StatItem extends StatelessWidget {
   final String value;
 
   const _StatItem({
+    super.key,
     required this.icon,
     required this.label,
     required this.value,

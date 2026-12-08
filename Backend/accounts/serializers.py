@@ -2,6 +2,7 @@
 
 import re
 
+from django.urls import reverse
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 
@@ -43,6 +44,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             "phone": self.user.phone,
             "is_onboarded": self.user.is_onboarded,
             "is_email_verified": self.user.is_email_verified,
+            "profile_photo_url": UserProfileSerializer(self.user).data["profile_photo_url"],
         }
         return data
 
@@ -91,6 +93,8 @@ class LoginRequestSerializer(serializers.Serializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    profile_photo_url = serializers.SerializerMethodField(allow_null=True)
+
     class Meta:
         model = User
         fields = (
@@ -98,6 +102,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "email",
             "phone",
             "name",
+            "profile_photo_url",
             "role",
             "date_of_birth",
             "is_email_verified",
@@ -105,6 +110,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "date_joined",
         )
         read_only_fields = ("id", "role", "is_email_verified", "is_onboarded", "date_joined")
+
+    def get_profile_photo_url(self, obj) -> str | None:
+        if not obj.profile_photo:
+            return None
+        version = int(obj.updated_at.timestamp() * 1_000_000)
+        return f"{reverse('api_v1:accounts:profile_photo')}?v={obj.id}-{version}"
+
+
+class ProfilePhotoUploadSerializer(serializers.Serializer):
+    file = serializers.FileField(help_text="Profile image (JPEG, PNG, or WEBP; maximum 10MB)")
 
 
 class UpdateProfileSerializer(serializers.ModelSerializer):

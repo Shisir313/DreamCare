@@ -93,8 +93,8 @@ Keep answers under 40 words so voice is fast and adorable!
     ])) {
       final greetings = [
         "Yahoo! ✨ Namaste! I'm Dermi, your little skincare buddy! Ready to glow today? 💖",
-        "Hello beautiful friend! 🌸 Dermi is super happy to see you! How is your skin feeling today? ✨",
-        "Namaste! 🌿 May your day be as refreshing as morning dew! What can I help you with today? 💧",
+        'Hello beautiful friend! 🌸 Dermi is super happy to see you! How is your skin feeling today? ✨',
+        'Namaste! 🌿 May your day be as refreshing as morning dew! What can I help you with today? 💧',
       ];
       return greetings[math.Random().nextInt(greetings.length)];
     }
@@ -139,7 +139,7 @@ Keep answers under 40 words so voice is fast and adorable!
       'depressed',
       'breakout today',
     ])) {
-      return "Aww, big warm hug! 💖 Please remember: texture and breakouts are completely normal! Your skin does not define your beauty. Treat it gently and you will glow! 🌸✨";
+      return 'Aww, big warm hug! 💖 Please remember: texture and breakouts are completely normal! Your skin does not define your beauty. Treat it gently and you will glow! 🌸✨';
     }
 
     // 6. Acne, Pimples, Breakouts
@@ -152,12 +152,12 @@ Keep answers under 40 words so voice is fast and adorable!
       'zit',
       'blemish',
     ])) {
-      return "For breakouts: 🌿 Cleanse gently, avoid squeezing or picking, and keep hands off your face. For persistent acne, consider booking a dermatologist in the Doctors tab. 🩺✨";
+      return 'For breakouts: 🌿 Cleanse gently, avoid squeezing or picking, and keep hands off your face. For persistent acne, consider booking a dermatologist in the Doctors tab. 🩺✨';
     }
 
     // 7. Dry Skin & Flakiness
     if (_hasAny(lower, ['dry', 'flaky', 'peeling', 'tight', 'winter'])) {
-      return "For dry skin: 💧 Apply moisturizer while your skin is still damp. Check your personal hydration goal on the Home screen too! 🌸";
+      return 'For dry skin: 💧 Apply moisturizer while your skin is still damp. Check your personal hydration goal on the Home screen too! 🌸';
     }
 
     // 8. Oily Skin & Greasiness
@@ -167,17 +167,17 @@ Keep answers under 40 words so voice is fast and adorable!
 
     // 9. Sunscreen & SPF
     if (_hasAny(lower, ['sunscreen', 'sun', 'spf', 'uv', 'sunburn'])) {
-      return "Sunscreen is important! ☀️ UV rays can reach your skin even on cloudy days. Use a broad-spectrum sunscreen that suits your skin each morning. ✨";
+      return 'Sunscreen is important! ☀️ UV rays can reach your skin even on cloudy days. Use a broad-spectrum sunscreen that suits your skin each morning. ✨';
     }
 
     // 10. Dark Spots, Scars, Pigmentation
     if (_hasAny(lower, ['dark spot', 'pigment', 'scar', 'mark', 'melasma'])) {
-      return "For dark spots: 🍊 Vitamin C serum in the morning and daily sunscreen are your magic duo! Niacinamide also fades marks beautifully! ✨";
+      return 'For dark spots: 🍊 Vitamin C serum in the morning and daily sunscreen are your magic duo! Niacinamide also fades marks beautifully! ✨';
     }
 
     // 11. Water & Hydration Tracking
     if (_hasAny(lower, ['water', 'drink', 'hydrate', 'thirst', 'glass'])) {
-      return "Stay hydrated! 💧 Check your personal water goal and log your intake on the Home screen. 🌸✨";
+      return 'Stay hydrated! 💧 Check your personal water goal and log your intake on the Home screen. 🌸✨';
     }
 
     // 12. Doctors & Appointments
@@ -201,7 +201,7 @@ Keep answers under 40 words so voice is fast and adorable!
       'am routine',
       'pm routine',
     ])) {
-      return "Golden routine order: 🧼 1. Gentle Cleanser -> 2. Toner -> 3. Active Serum -> 4. Moisturizer -> 5. Sunscreen (Day)! Night: double cleanse and moisturize! 🌙✨";
+      return 'Golden routine order: 🧼 1. Gentle Cleanser -> 2. Toner -> 3. Active Serum -> 4. Moisturizer -> 5. Sunscreen (Day)! Night: double cleanse and moisturize! 🌙✨';
     }
 
     // 14. Retinol / Anti-aging
@@ -212,7 +212,7 @@ Keep answers under 40 words so voice is fast and adorable!
       'fine line',
       'anti aging',
     ])) {
-      return "Retinol magic: 🌙 Always start slow (2 nights a week) at bedtime. Use the sandwich method (moisturizer, retinol, moisturizer) and NEVER skip SPF! ☀️";
+      return 'Retinol magic: 🌙 Always start slow (2 nights a week) at bedtime. Use the sandwich method (moisturizer, retinol, moisturizer) and NEVER skip SPF! ☀️';
     }
 
     // 15. Sensitive Skin & Redness
@@ -224,7 +224,7 @@ Keep answers under 40 words so voice is fast and adorable!
       'eczema',
       'rosacea',
     ])) {
-      return "Gentle care: 🌿 Stop all strong acids. Use soothing Centella (Cica), panthenol, and fragrance-free formulas until your skin barrier heals! 💖";
+      return 'Gentle care: 🌿 Stop all strong acids. Use soothing Centella (Cica), panthenol, and fragrance-free formulas until your skin barrier heals! 💖';
     }
 
     // 16. Current Screen Context
@@ -248,15 +248,15 @@ Keep answers under 40 words so voice is fast and adorable!
   /// Context-aware messages based on which screen the user is currently looking at
   String _getScreenContextMessage(String route) {
     if (route.contains('doctor')) {
-      return "You are on the Doctors screen! 🩺 Filter by specialty and check verified reviews from patients across Nepal!";
+      return 'You are on the Doctors screen! 🩺 Filter by specialty and check verified reviews from patients across Nepal!';
     } else if (route.contains('prescription')) {
-      return "You are on your Prescriptions tab! 💊 Here you can track your medication schedules, dosages, and doctor notes!";
+      return 'You are on your Prescriptions tab! 💊 Here you can track your medication schedules, dosages, and doctor notes!';
     } else if (route.contains('progress')) {
-      return "You are looking at your Progress Journal! 📸 Compare before & after photos to watch your skin barrier heal over time!";
+      return 'You are looking at your Progress Journal! 📸 Compare before & after photos to watch your skin barrier heal over time!';
     } else if (route.contains('membership')) {
-      return "You are on the Membership plans screen! 🌟 You can subscribe via eSewa, Khalti, or FonePay in NPR for unlimited doctor consults!";
+      return 'You are on the Membership plans screen! 🌟 You can subscribe via eSewa, Khalti, or FonePay in NPR for unlimited doctor consults!';
     } else if (route.contains('profile')) {
-      return "You are in your Profile & Settings! 🌿 Manage your skin preferences, hydration goals, and notification reminders!";
+      return 'You are in your Profile & Settings! 🌿 Manage your skin preferences, hydration goals, and notification reminders!';
     } else {
       return "You are on your Home Dashboard! 🏠 Tap 'Log a Glass' to keep your hydration streak going, or explore your daily routines! 💧✨";
     }
@@ -266,7 +266,7 @@ Keep answers under 40 words so voice is fast and adorable!
   String _generateSmartFallback(String input) {
     final tips = [
       "Ooh, that's interesting! 🌸 For your skin health, remember that consistency and gentle care win every time! What is your main skin goal today? ✨",
-      "I hear you! 💧 Skin health is a journey, and every small step counts! Have you remembered your sunscreen and water intake today? ☀️",
+      'I hear you! 💧 Skin health is a journey, and every small step counts! Have you remembered your sunscreen and water intake today? ☀️',
       "Hehe! I'm always learning new skincare secrets! 🌿 You can ask me about acne, dark spots, dry skin, routine steps, or booking top Nepal doctors! 🩺✨",
     ];
     return tips[DateTime.now().millisecond % tips.length];

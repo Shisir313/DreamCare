@@ -2,6 +2,8 @@ import 'package:derma_care/core/network/api_client.dart';
 import 'package:derma_care/core/services/notification_service.dart';
 import 'package:derma_care/core/storage/local_storage_service.dart';
 import 'package:derma_care/core/utils/constants.dart';
+import 'package:derma_care/features/auth/domain/models/user_simple.dart';
+import 'package:derma_care/features/auth/presentation/providers/auth_provider_simple.dart';
 import 'package:derma_care/features/home/presentation/providers/water_tracking_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,9 +14,11 @@ void main() {
     final apiClient = _FakeApiClient(remindersEnabled: true);
     final notificationService = _FakeNotificationService();
     final storage = LocalStorageService.inMemory();
+    final auth = _FakeAuth('user-1');
     await storage.writeBool(StorageKeys.notificationsEnabled, false);
     final container = ProviderContainer(
       overrides: [
+        authProvider.overrideWith(() => auth),
         apiClientProvider.overrideWithValue(apiClient),
         notificationServiceProvider.overrideWithValue(notificationService),
         localStorageServiceProvider.overrideWithValue(storage),
@@ -26,14 +30,16 @@ void main() {
     await container.read(waterTrackingProvider.notifier).addGlass();
 
     expect(notificationService.notificationsEnabled, isFalse);
-    expect(notificationService.glassNotifications, 0);
+    expect(notificationService.glassNotifications, isEmpty);
   });
 
   test('hydration notifications follow the server preference', () async {
     final apiClient = _FakeApiClient();
     final notificationService = _FakeNotificationService();
+    final auth = _FakeAuth('user-1');
     final container = ProviderContainer(
       overrides: [
+        authProvider.overrideWith(() => auth),
         apiClientProvider.overrideWithValue(apiClient),
         notificationServiceProvider.overrideWithValue(notificationService),
       ],
@@ -44,17 +50,87 @@ void main() {
     final notifier = container.read(waterTrackingProvider.notifier);
 
     await notifier.addGlass();
-    expect(notificationService.glassNotifications, 0);
+    expect(notificationService.glassNotifications, isEmpty);
 
     await notifier.enableReminders();
     await notifier.addGlass();
-    expect(notificationService.glassNotifications, 1);
+    expect(notificationService.glassNotifications, hasLength(1));
 
     await notifier.disableReminders();
     await notifier.addGlass();
-    expect(notificationService.glassNotifications, 1);
+    expect(notificationService.glassNotifications, hasLength(1));
     expect(apiClient.glassesCompleted, 3);
   });
+
+  test('glass notification uses the user hydration goal', () async {
+    final apiClient = _FakeApiClient(remindersEnabled: true)
+      ..dailyGoal = 12
+      ..glassesCompleted = 9;
+    final notificationService = _FakeNotificationService();
+    final container = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith(() => _FakeAuth('user-1')),
+        apiClientProvider.overrideWithValue(apiClient),
+        notificationServiceProvider.overrideWithValue(notificationService),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(waterTrackingProvider.future);
+    await container.read(waterTrackingProvider.notifier).addGlass();
+
+    expect(notificationService.glassNotifications, [(10, 12)]);
+  });
+
+  test('hydration tracking reloads when the signed-in user changes', () async {
+    final apiClient = _FakeApiClient();
+    final auth = _FakeAuth('user-1');
+    final container = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith(() => auth),
+        apiClientProvider.overrideWithValue(apiClient),
+        notificationServiceProvider.overrideWith(
+          (ref) => _FakeNotificationService(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final firstUserTracking = await container.read(
+      waterTrackingProvider.future,
+    );
+    expect(firstUserTracking.dailyGoal, 8);
+
+    apiClient.dailyGoal = 12;
+    auth.switchUser('user-2');
+
+    final secondUserTracking = await container.read(
+      waterTrackingProvider.future,
+    );
+    expect(secondUserTracking.dailyGoal, 12);
+  });
+}
+
+class _FakeAuth extends Auth {
+  _FakeAuth(this._userId);
+
+  String _userId;
+
+  @override
+  AuthState build() => AuthState(user: _user(_userId));
+
+  void switchUser(String userId) {
+    _userId = userId;
+    state = AuthState(user: _user(userId));
+  }
+
+  User _user(String id) => User(
+    id: id,
+    phone: '9801234567',
+    name: id,
+    isOnboarded: true,
+    createdAt: DateTime(2026),
+  );
 }
 
 class _FakeApiClient extends ApiClient {
@@ -62,6 +138,7 @@ class _FakeApiClient extends ApiClient {
 
   bool remindersEnabled;
   int glassesCompleted = 0;
+  int dailyGoal = 8;
   final List<String> timestamps = [];
 
   @override
@@ -73,7 +150,7 @@ class _FakeApiClient extends ApiClient {
       '/hydration/today/' => {
         'date': DateTime.now().toIso8601String(),
         'glassesCompleted': glassesCompleted,
-        'dailyGoal': 8,
+        'dailyGoal': dailyGoal,
         'timestamps': timestamps,
       },
       '/routines/reminders/' => {'water_reminders_enabled': remindersEnabled},
@@ -113,7 +190,7 @@ class _FakeApiClient extends ApiClient {
 }
 
 class _FakeNotificationService implements NotificationService {
-  int glassNotifications = 0;
+  final List<(int, int)> glassNotifications = [];
   bool _enabled = true;
 
   @override
@@ -134,8 +211,11 @@ class _FakeNotificationService implements NotificationService {
   Future<void> cancelAllReminders() async {}
 
   @override
-  Future<void> showGlassCompletedNotification(int glassNumber) async {
-    glassNotifications++;
+  Future<void> showGlassCompletedNotification(
+    int glassNumber,
+    int dailyGoal,
+  ) async {
+    glassNotifications.add((glassNumber, dailyGoal));
   }
 
   @override
