@@ -130,13 +130,13 @@ def test_lifestyle_profile_and_server_side_bmi(api_client, consented_user):
 
 
 @pytest.mark.django_db
-def test_profiles_require_current_consent(api_client, unconsented_user):
+def test_profiles_are_available_without_consent(api_client, unconsented_user):
     api_client.force_authenticate(user=unconsented_user)
     skin_url = reverse("api_v1:profiles:skin_profile")
     lifestyle_url = reverse("api_v1:profiles:lifestyle_profile")
 
     resp1 = api_client.get(skin_url)
-    assert resp1.status_code == status.HTTP_403_FORBIDDEN
+    assert resp1.status_code == status.HTTP_200_OK
 
     resp2 = api_client.get(lifestyle_url)
-    assert resp2.status_code == status.HTTP_403_FORBIDDEN
+    assert resp2.status_code == status.HTTP_200_OK

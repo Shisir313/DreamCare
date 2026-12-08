@@ -34,7 +34,6 @@ class _RegistrationProfileWizardScreenState
   int _step = 0; // 0..4 (1 of 5 .. 5 of 5)
   bool _isSaving = false;
   bool _accountCreated = false;
-  bool _consentRecorded = false;
   bool _profilePhotoUploaded = false;
 
   // Step 1: Personal Info
@@ -206,10 +205,6 @@ class _RegistrationProfileWizardScreenState
       }
 
       final api = ref.read(apiClientProvider);
-      if (registrationRequest != null && !_consentRecorded) {
-        await _recordMandatoryPolicyConsent(api);
-        _consentRecorded = true;
-      }
 
       final name = _nameController.text.trim();
       if (name.isNotEmpty || _dob != null) {
@@ -298,30 +293,6 @@ class _RegistrationProfileWizardScreenState
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
-  }
-
-  Future<void> _recordMandatoryPolicyConsent(ApiClient apiClient) async {
-    final response = await apiClient.getPublic<List<dynamic>>(
-      '/consent/policies/',
-    );
-    final consents = (response.data ?? const <dynamic>[])
-        .whereType<Map<String, dynamic>>()
-        .where(
-          (policy) =>
-              policy['is_active'] == true && policy['is_mandatory'] == true,
-        )
-        .map(
-          (policy) => {
-            'policy_type': policy['policy_type'],
-            'version': policy['version'],
-          },
-        )
-        .toList();
-
-    await apiClient.post<Map<String, dynamic>>(
-      '/consent/accept/',
-      data: {'consents': consents},
-    );
   }
 
   void _back() {

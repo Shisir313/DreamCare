@@ -1,10 +1,14 @@
 """Tests for plans, membership state machine, entitlements, and dual-layer expiry enforcement."""
 
 from datetime import timedelta
+from importlib import import_module
+from types import SimpleNamespace
 
 import pytest
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -20,7 +24,8 @@ from memberships.services import (
     create_pending_membership,
     expire_outdated_memberships,
     get_active_membership_with_expiry_check,
-    grant_free_trial_membership,
+    get_active_plans,
+    grant_free_trial,
     seed_default_plans,
 )
 
@@ -160,6 +165,87 @@ def test_entitlement_consumption_and_guard(user):
 
 
 @pytest.mark.django_db
+def test_free_trial_is_one_time_and_not_listed_as_a_paid_plan(user):
+    trial = grant_free_trial(user)
+
+    assert trial is not None
+    assert trial.plan.code == PlanCode.FREE_TRIAL
+    assert trial.plan.price_paisa == 0
+    assert trial.end_date - trial.start_date == timedelta(days=30)
+    assert trial.consultations_remaining == 0
+    assert trial.checkins_remaining == 4
+    assert trial.is_currently_active
+    assert PlanCode.FREE_TRIAL not in {plan.code for plan in get_active_plans()}
+    assert grant_free_trial(user).id == trial.id
+
+
+@pytest.mark.django_db
+def test_existing_patient_backfill_grants_a_full_trial_once(user):
+    initial_trial_migration = import_module(
+        "memberships.migrations.0002_free_trial_plan_and_existing_trials"
+    )
+    expanded_trial_migration = import_module(
+        "memberships.migrations.0004_expand_free_trial_entitlements"
+    )
+    schema_editor = SimpleNamespace(connection=connection)
+
+    initial_trial_migration.grant_trials_to_existing_patients(apps, schema_editor)
+    initial_trial_migration.grant_trials_to_existing_patients(apps, schema_editor)
+    expanded_trial_migration.expand_free_trial_entitlements(apps, schema_editor)
+
+    trial = Membership.objects.get(user=user, plan__code=PlanCode.FREE_TRIAL)
+    assert trial.status == MembershipStatus.ACTIVE
+    assert trial.consultations_remaining == 0
+    assert trial.checkins_remaining == 4
+    assert trial.end_date - trial.start_date == timedelta(days=30)
+    assert Membership.objects.filter(user=user, plan__code=PlanCode.FREE_TRIAL).count() == 1
+
+
+@pytest.mark.django_db
+def test_free_trial_does_not_replace_an_active_paid_membership(user):
+    paid_membership = create_pending_membership(user, PlanCode.BASIC)
+    activate_membership(paid_membership)
+
+    trial = grant_free_trial(user)
+    assert trial.status == MembershipStatus.PENDING
+    assert trial.start_date == paid_membership.end_date
+    assert get_active_membership_with_expiry_check(user).id == paid_membership.id
+
+
+@pytest.mark.django_db
+def test_queued_trial_activates_when_paid_membership_expires(user):
+    paid_membership = create_pending_membership(user, PlanCode.BASIC)
+    activate_membership(paid_membership)
+    trial = grant_free_trial(user)
+
+    trial.start_date = timezone.now() - timedelta(minutes=1)
+    trial.save(update_fields=["start_date"])
+    paid_membership.end_date = timezone.now() - timedelta(minutes=1)
+    paid_membership.save(update_fields=["end_date"])
+    consume_consultation_entitlement(user)
+
+    paid_membership.refresh_from_db()
+    trial.refresh_from_db()
+    assert paid_membership.status == MembershipStatus.EXPIRED
+    assert trial.status == MembershipStatus.ACTIVE
+    assert trial.consultations_remaining == 0
+
+
+@pytest.mark.django_db
+def test_cancelling_paid_membership_starts_queued_trial(user):
+    paid_membership = create_pending_membership(user, PlanCode.BASIC)
+    activate_membership(paid_membership)
+    trial = grant_free_trial(user)
+
+    paid_membership.cancel()
+    active_membership = get_active_membership_with_expiry_check(user)
+
+    trial.refresh_from_db()
+    assert active_membership.id == trial.id
+    assert trial.status == MembershipStatus.ACTIVE
+
+
+@pytest.mark.django_db
 def test_membership_cancellation(api_client, user):
     api_client.force_authenticate(user=user)
     membership = create_pending_membership(user, PlanCode.BASIC)
@@ -175,46 +261,3 @@ def test_membership_cancellation(api_client, user):
     membership.refresh_from_db()
     assert membership.status == MembershipStatus.CANCELLED
     assert membership.cancellation_reason == "Personal reasons"
-
-
-@pytest.mark.django_db
-def test_grant_free_trial_membership_and_idempotency(user):
-    trial = grant_free_trial_membership(user)
-    assert trial.status == MembershipStatus.ACTIVE
-    assert trial.is_currently_active is True
-    assert trial.plan.code == PlanCode.PREMIUM
-    assert trial.consultations_remaining == 2
-    assert trial.checkins_remaining == 4
-    assert trial.end_date >= timezone.now() + timedelta(days=29)
-
-    # Calling again while active returns the same membership without creating a duplicate
-    same_trial = grant_free_trial_membership(user)
-    assert same_trial.id == trial.id
-    assert Membership.objects.filter(user=user, status=MembershipStatus.ACTIVE).count() == 1
-
-
-@pytest.mark.django_db
-def test_register_patient_automatically_grants_one_month_free_premium(api_client):
-    register_url = reverse("api_v1:accounts:register")
-    response = api_client.post(
-        register_url,
-        {
-            "email": "freetrial@example.com",
-            "password": "Password123!",
-            "name": "Free Trial User",
-        },
-        format="json",
-    )
-    assert response.status_code == status.HTTP_201_CREATED
-    access_token = response.json()["access"]
-
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access_token}")
-    current_url = reverse("api_v1:memberships:current_membership")
-    current_resp = api_client.get(current_url)
-    assert current_resp.status_code == status.HTTP_200_OK
-    data = current_resp.json()
-    assert data["status"] == "active"
-    assert data["is_currently_active"] is True
-    assert data["plan"]["code"] == PlanCode.PREMIUM
-    assert data["consultations_remaining"] == 2
-    assert data["checkins_remaining"] == 4

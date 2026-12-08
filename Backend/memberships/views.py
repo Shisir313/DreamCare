@@ -8,7 +8,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from consent.permissions import HasCurrentConsent
 from memberships.models import Membership
 from memberships.serializers import (
     CancelMembershipRequestSerializer,
@@ -69,7 +68,7 @@ class CurrentMembershipView(APIView):
 class SelectPlanView(APIView):
     """Select a plan and initialize a pending membership ready for payment."""
 
-    permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
+    permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
         summary="Select Plan (Checkout Init)",

@@ -9,11 +9,12 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import EmailVerificationToken, PasswordResetToken, User, UserRole
-from memberships.services import grant_free_trial_membership
+from memberships.services import grant_free_trial
 
 logger = logging.getLogger(__name__)
 
 
+@transaction.atomic
 def register_patient(*, email: str, password: str, name: str = "", phone: str = "") -> User:
     """Register a new patient user. Strictly enforces patient role."""
     email = email.strip().lower()
@@ -26,15 +27,14 @@ def register_patient(*, email: str, password: str, name: str = "", phone: str = 
     if phone and User.objects.filter(phone=phone).exists():
         raise ValidationError({"phone": ["An account with this phone number already exists."]})
 
-    with transaction.atomic():
-        user = User.objects.create_user(
-            email=email,
-            password=password,
-            name=name,
-            phone=phone,
-            role=UserRole.PATIENT,
-        )
-        grant_free_trial_membership(user)
+    user = User.objects.create_user(
+        email=email,
+        password=password,
+        name=name,
+        phone=phone,
+        role=UserRole.PATIENT,
+    )
+    grant_free_trial(user)
     logger.info("New patient registered successfully: user_id=%s", user.id)
     return user
 

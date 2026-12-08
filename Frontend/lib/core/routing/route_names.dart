@@ -58,6 +58,8 @@ class RouteNames {
   // Prescriptions
   static const String prescriptions = '/prescriptions';
   static const String prescriptionDetail = '/prescriptions/:prescriptionId';
+  static const String doctorPrescriptionDetail =
+      '/doctor/prescriptions/:prescriptionId';
 
   // Progress & Check-ins
   static const String progress = '/progress';
@@ -77,13 +79,22 @@ class RouteNames {
 
   // Helper methods to build parameterized routes
   static String routineDetailPath(String routineId) => '/routine/$routineId';
-  static String routineProductPath(String productId) => '/routine/product/$productId';
+  static String routineProductPath(String productId) =>
+      '/routine/product/$productId';
   static String planDetailPath(String planId) => '/care/plans/$planId';
-  static String aiAnalysisResultPath(String analysisId) => '/care/ai-analysis/result/$analysisId';
+  static String aiAnalysisResultPath(String analysisId) =>
+      '/care/ai-analysis/result/$analysisId';
   static String doctorDetailPath(String doctorId) => '/doctors/$doctorId';
-  static String bookAppointmentPath(String doctorId) => '/doctors/$doctorId/book';
-  static String appointmentDetailPath(String appointmentId) => '/appointments/$appointmentId';
-  static String videoCallPath(String appointmentId) => '/appointments/$appointmentId/video';
-  static String prescriptionDetailPath(String prescriptionId) => '/prescriptions/$prescriptionId';
-  static String checkInDetailPath(String checkInId) => '/progress/check-in/$checkInId';
+  static String bookAppointmentPath(String doctorId) =>
+      '/doctors/$doctorId/book';
+  static String appointmentDetailPath(String appointmentId) =>
+      '/appointments/$appointmentId';
+  static String videoCallPath(String appointmentId) =>
+      '/appointments/$appointmentId/video';
+  static String prescriptionDetailPath(String prescriptionId) =>
+      '/prescriptions/$prescriptionId';
+  static String doctorPrescriptionDetailPath(String prescriptionId) =>
+      '/doctor/prescriptions/$prescriptionId';
+  static String checkInDetailPath(String checkInId) =>
+      '/progress/check-in/$checkInId';
 }

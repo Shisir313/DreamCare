@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from core.models import CoreBaseModel, TimeStampedModel
@@ -14,6 +14,7 @@ class PlanCode(models.TextChoices):
     BASIC = "basic", "Basic Plan"
     PREMIUM = "premium", "Premium Plan"
     PAY_PER_CONSULTATION = "pay_per_consultation", "Pay-per-Consultation"
+    FREE_TRIAL = "free_trial", "Free Trial"
 
 
 class Plan(TimeStampedModel):
@@ -156,15 +157,30 @@ class Membership(CoreBaseModel):
         self.status = MembershipStatus.EXPIRED
         self.save(update_fields=["status", "updated_at"])
 
+    @transaction.atomic
     def cancel(self, reason: str = "") -> None:
         """Cancel active or pending membership."""
         if self.status in (MembershipStatus.EXPIRED, MembershipStatus.CANCELLED):
             raise ValidationError(f"Cannot cancel membership in state '{self.status}'.")
 
+        start_trial_now = (
+            self.status == MembershipStatus.ACTIVE and self.plan.code != PlanCode.FREE_TRIAL
+        )
         self.status = MembershipStatus.CANCELLED
         self.cancelled_at = timezone.now()
         self.cancellation_reason = reason
         self.save(update_fields=["status", "cancelled_at", "cancellation_reason", "updated_at"])
+
+        if start_trial_now:
+            trial = Membership.objects.filter(
+                user=self.user,
+                plan__code=PlanCode.FREE_TRIAL,
+                status=MembershipStatus.PENDING,
+            ).first()
+            if trial:
+                trial.start_date = timezone.now()
+                trial.end_date = trial.start_date + timedelta(days=trial.plan.duration_days)
+                trial.save(update_fields=["start_date", "end_date", "updated_at"])
 
     def check_and_enforce_expiry(self) -> bool:
         """Check if active membership has reached its end_date and enforce expiry at request time."""

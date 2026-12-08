@@ -14,10 +14,11 @@ from consultations.models import (
     DermatologistSpecialty,
 )
 from memberships.models import Membership, MembershipStatus, Plan, PlanCode
-from memberships.services import seed_default_plans
+from memberships.services import grant_free_trial, seed_default_plans
 from prescriptions.models import (
     PrescriptionAccessAuditLog,
     PrescriptionStatus,
+    WeeklyCheckIn,
     WeeklyCheckInStatus,
 )
 from prescriptions.services import (
@@ -282,6 +283,20 @@ def test_submit_weekly_checkin_consumes_entitlement(patient_user, active_members
 
     active_membership.refresh_from_db()
     assert active_membership.checkins_remaining == 3
+
+
+@pytest.mark.django_db
+def test_free_trial_allows_paid_checkin_features(patient_user):
+    trial = grant_free_trial(patient_user)
+    trial.start_date = timezone.now() - timedelta(days=22)
+    trial.save(update_fields=["start_date"])
+
+    for week_number in range(1, 5):
+        submit_weekly_checkin(user=patient_user, week_number=week_number)
+
+    trial.refresh_from_db()
+    assert trial.checkins_remaining == 0
+    assert WeeklyCheckIn.objects.filter(membership=trial).count() == 4
 
 
 @pytest.mark.django_db

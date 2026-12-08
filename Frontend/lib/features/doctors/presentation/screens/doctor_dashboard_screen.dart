@@ -22,7 +22,7 @@ class DoctorDashboardScreen extends ConsumerStatefulWidget {
 class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  final _appointmentRepository = AppointmentRepository();
+  late final AppointmentRepository _appointmentRepository;
 
   List<Appointment> _appointments = [];
   List<Prescription> _prescriptions = [];
@@ -33,6 +33,9 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _appointmentRepository = AppointmentRepository(
+      apiClient: ref.read(apiClientProvider),
+    );
     _loadDashboard();
   }
 
@@ -105,126 +108,21 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not create slot: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not create slot: $e')));
     }
   }
 
   Future<void> _openCreatePrescriptionDialog(Appointment appointment) async {
-    final diagnosisController = TextEditingController();
-    final medNameController = TextEditingController();
-    final dosageController = TextEditingController();
-    final frequencyController = TextEditingController();
-    final durationController = TextEditingController();
-    final instructionsController = TextEditingController();
-
     final created = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Prescribe for ${appointment.patientName ?? "Patient"}',
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: diagnosisController,
-                decoration: const InputDecoration(labelText: 'Diagnosis *'),
-              ),
-              TextField(
-                controller: medNameController,
-                decoration: const InputDecoration(labelText: 'Medication Name *'),
-              ),
-              TextField(
-                controller: dosageController,
-                decoration: const InputDecoration(
-                  labelText: 'Dosage (e.g., Pea-sized amount)',
-                ),
-              ),
-              TextField(
-                controller: frequencyController,
-                decoration: const InputDecoration(
-                  labelText: 'Frequency (e.g., Once daily at night)',
-                ),
-              ),
-              TextField(
-                controller: durationController,
-                decoration: const InputDecoration(
-                  labelText: 'Duration (e.g., 4 weeks)',
-                ),
-              ),
-              TextField(
-                controller: instructionsController,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Instructions'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (diagnosisController.text.trim().isEmpty ||
-                  medNameController.text.trim().isEmpty) {
-                return;
-              }
-              try {
-                await ref.read(apiClientProvider).post<Map<String, dynamic>>(
-                  '/prescriptions/',
-                  data: {
-                    'patient_id': appointment.userId,
-                    'appointment_id': appointment.id,
-                    'diagnosis': diagnosisController.text.trim(),
-                    'medications': [
-                      {
-                        'name': medNameController.text.trim(),
-                        'dosage': dosageController.text.trim().isEmpty
-                            ? 'As directed'
-                            : dosageController.text.trim(),
-                        'frequency': frequencyController.text.trim().isEmpty
-                            ? 'Once daily'
-                            : frequencyController.text.trim(),
-                        'duration': durationController.text.trim().isEmpty
-                            ? '4 weeks'
-                            : durationController.text.trim(),
-                      },
-                    ],
-                    'instructions': instructionsController.text.trim(),
-                    'publish_now': true,
-                  },
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              } catch (e) {
-                if (dialogContext.mounted) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(content: Text('Failed to publish: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Publish'),
-          ),
-        ],
-      ),
+      builder: (_) => _CreatePrescriptionDialog(appointment: appointment),
     );
 
-    diagnosisController.dispose();
-    medNameController.dispose();
-    dosageController.dispose();
-    frequencyController.dispose();
-    durationController.dispose();
-    instructionsController.dispose();
-
     if (created == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Prescription published')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Prescription published')));
       await _loadDashboard();
     }
   }
@@ -247,10 +145,7 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen>
             icon: const Icon(Icons.refresh),
             onPressed: _loadDashboard,
           ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: _logout,
-          ),
+          IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -326,7 +221,9 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen>
                       Chip(label: Text(appt.status.displayName)),
                     ],
                   ),
-                  Text('${appt.dateText} • ${appt.timeText} • ${appt.type.displayName}'),
+                  Text(
+                    '${appt.dateText} • ${appt.timeText} • ${appt.type.displayName}',
+                  ),
                   if (appt.patientPhone?.isNotEmpty == true)
                     Text('Phone: ${appt.patientPhone}'),
                   if (appt.symptoms?.isNotEmpty == true) ...[
@@ -420,11 +317,150 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen>
                 '${rx.medications.length} medication(s) • v${rx.version} • ${rx.isPublished ? "Published" : "Draft"}',
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/prescriptions/${rx.id}'),
+              onTap: () =>
+                  context.push(RouteNames.doctorPrescriptionDetailPath(rx.id)),
             ),
           );
         },
       ),
+    );
+  }
+}
+
+class _CreatePrescriptionDialog extends ConsumerStatefulWidget {
+  const _CreatePrescriptionDialog({required this.appointment});
+
+  final Appointment appointment;
+
+  @override
+  ConsumerState<_CreatePrescriptionDialog> createState() =>
+      _CreatePrescriptionDialogState();
+}
+
+class _CreatePrescriptionDialogState
+    extends ConsumerState<_CreatePrescriptionDialog> {
+  final _diagnosisController = TextEditingController();
+  final _medNameController = TextEditingController();
+  final _dosageController = TextEditingController();
+  final _frequencyController = TextEditingController();
+  final _durationController = TextEditingController();
+  final _instructionsController = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _diagnosisController.dispose();
+    _medNameController.dispose();
+    _dosageController.dispose();
+    _frequencyController.dispose();
+    _durationController.dispose();
+    _instructionsController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _publish() async {
+    if (_diagnosisController.text.trim().isEmpty ||
+        _medNameController.text.trim().isEmpty) {
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      await ref
+          .read(apiClientProvider)
+          .post<Map<String, dynamic>>(
+            '/prescriptions/',
+            data: {
+              'patient_id': widget.appointment.userId,
+              'appointment_id': widget.appointment.id,
+              'diagnosis': _diagnosisController.text.trim(),
+              'medications': [
+                {
+                  'name': _medNameController.text.trim(),
+                  'dosage': _dosageController.text.trim().isEmpty
+                      ? 'As directed'
+                      : _dosageController.text.trim(),
+                  'frequency': _frequencyController.text.trim().isEmpty
+                      ? 'Once daily'
+                      : _frequencyController.text.trim(),
+                  'duration': _durationController.text.trim().isEmpty
+                      ? '4 weeks'
+                      : _durationController.text.trim(),
+                },
+              ],
+              'instructions': _instructionsController.text.trim(),
+              'publish_now': true,
+            },
+          );
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed to publish: $error')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        'Prescribe for ${widget.appointment.patientName ?? "Patient"}',
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _diagnosisController,
+              decoration: const InputDecoration(labelText: 'Diagnosis *'),
+            ),
+            TextField(
+              controller: _medNameController,
+              decoration: const InputDecoration(labelText: 'Medication Name *'),
+            ),
+            TextField(
+              controller: _dosageController,
+              decoration: const InputDecoration(
+                labelText: 'Dosage (e.g., Pea-sized amount)',
+              ),
+            ),
+            TextField(
+              controller: _frequencyController,
+              decoration: const InputDecoration(
+                labelText: 'Frequency (e.g., Once daily at night)',
+              ),
+            ),
+            TextField(
+              controller: _durationController,
+              decoration: const InputDecoration(
+                labelText: 'Duration (e.g., 4 weeks)',
+              ),
+            ),
+            TextField(
+              controller: _instructionsController,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Instructions'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _isSubmitting ? null : _publish,
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Publish'),
+        ),
+      ],
     );
   }
 }

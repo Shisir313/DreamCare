@@ -106,6 +106,13 @@ class AppRouter {
       builder: (context, state) => const DoctorDashboardScreen(),
     ),
     GoRoute(
+      path: RouteNames.doctorPrescriptionDetail,
+      name: 'doctor-prescription-details',
+      builder: (context, state) => PrescriptionDetailsScreen(
+        prescriptionId: state.pathParameters['prescriptionId']!,
+      ),
+    ),
+    GoRoute(
       path: '/appointments/:appointmentId/video',
       name: 'video-call',
       builder: (context, state) => VideoCallScreen(

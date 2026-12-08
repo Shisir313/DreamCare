@@ -129,14 +129,14 @@ class AnimatedListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final separatorWidget = separator;
-    if (separatorWidget != null) {
+    final separator = this.separator;
+    if (separator != null) {
       return ListView.separated(
         padding: padding,
         physics: physics,
         shrinkWrap: shrinkWrap,
         itemCount: itemCount,
-        separatorBuilder: (context, index) => separatorWidget,
+        separatorBuilder: (context, index) => separator,
         itemBuilder: (context, index) {
           return itemBuilder(context, index)
               .animate()
@@ -231,13 +231,7 @@ class CascadeAnimation extends StatelessWidget {
   }
 }
 
-enum CascadeAnimationType {
-  slideUp,
-  slideLeft,
-  slideRight,
-  scale,
-  fadeIn,
-}
+enum CascadeAnimationType { slideUp, slideLeft, slideRight, scale, fadeIn }
 
 /// Row with staggered children
 class StaggeredRow extends StatelessWidget {
