@@ -12,6 +12,7 @@ import '../../domain/models/login_request_simple.dart';
 
 /// Registration screen for new users
 class RegisterScreen extends StatefulWidget {
+  /// Creates a [RegisterScreen].
   const RegisterScreen({super.key});
 
   @override
@@ -63,6 +64,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     setState(() => _isLoading = true);
     try {
+      // Defer account creation until onboarding completes by passing the payload forward.
       await context.push<void>('/onboarding/welcome', extra: request);
     } finally {
       if (mounted) {

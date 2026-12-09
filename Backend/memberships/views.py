@@ -35,6 +35,7 @@ class PlanListView(APIView):
         tags=["Memberships"],
     )
     def get(self, request):
+        """Return all active plans, seeding defaults on first access if none exist."""
         plans = get_active_plans()
         if not plans.exists():
             seed_default_plans()
@@ -59,8 +60,10 @@ class CurrentMembershipView(APIView):
         tags=["Memberships"],
     )
     def get(self, request):
+        """Return the user's current active membership after enforcing request-time expiry."""
         membership = get_active_membership_with_expiry_check(request.user)
         if not membership:
+            # Return HTTP 200 with a detail payload so clients can parse JSON consistently.
             return Response({"detail": "No active membership found."}, status=status.HTTP_200_OK)
         return Response(MembershipSerializer(membership).data, status=status.HTTP_200_OK)
 
@@ -78,6 +81,7 @@ class SelectPlanView(APIView):
         tags=["Memberships"],
     )
     def post(self, request):
+        """Create or reuse a pending membership for the selected plan."""
         serializer = SelectPlanRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -107,6 +111,7 @@ class CancelMembershipView(APIView):
         tags=["Memberships"],
     )
     def post(self, request, membership_id):
+        """Cancel the user's pending or active membership with an optional reason."""
         try:
             membership = Membership.objects.get(id=membership_id, user=request.user)
         except Membership.DoesNotExist as exc:
@@ -137,6 +142,7 @@ class MembershipHistoryView(APIView):
         tags=["Memberships"],
     )
     def get(self, request):
+        """Return all memberships belonging to the authenticated user, newest first."""
         memberships = Membership.objects.filter(user=request.user).order_by("-created_at")
         return Response(
             MembershipSerializer(memberships, many=True).data, status=status.HTTP_200_OK

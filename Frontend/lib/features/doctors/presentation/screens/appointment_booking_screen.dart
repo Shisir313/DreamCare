@@ -80,6 +80,7 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
 
   bool get _trialCoversConsultation {
     final membership = _membership;
+    // Active free-trial memberships waive the consultation fee in the UI.
     return membership != null &&
         membership.plan.code == 'free_trial' &&
         membership.isCurrentlyActive;
@@ -90,6 +91,7 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
       _isLoadingSlots = true;
       _error = null;
       _selectedDate = date;
+      // Clear any previously selected slot when switching dates to prevent stale bookings.
       _selectedSlot = null;
     });
     try {
@@ -427,6 +429,7 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                   ],
                   PrimaryButton(
                     label: 'Confirm Booking',
+                    // Require a slot with a valid backend ID before enabling booking.
                     onPressed:
                         _selectedSlot == null ||
                             _selectedSlot!.id.isEmpty ||
@@ -446,6 +449,7 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
   }
 
   String _initials(String name) {
+    // Strip the "Dr." honorific so avatars show the doctor's name initial instead of 'D'.
     final words = name.replaceFirst(RegExp(r'^Dr\.?\s*'), '').split(' ');
     if (words.isEmpty || words.first.isEmpty) return '?';
     return words.first[0].toUpperCase();

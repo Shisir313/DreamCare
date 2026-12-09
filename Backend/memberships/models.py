@@ -11,6 +11,8 @@ from core.models import CoreBaseModel, TimeStampedModel
 
 
 class PlanCode(models.TextChoices):
+    """Canonical identifiers for membership and consultation plans."""
+
     BASIC = "basic", "Basic Plan"
     PREMIUM = "premium", "Premium Plan"
     PAY_PER_CONSULTATION = "pay_per_consultation", "Pay-per-Consultation"
@@ -56,6 +58,7 @@ class Plan(TimeStampedModel):
         ordering = ["price_paisa"]
 
     def __str__(self):
+        """Return plan name and formatted NPR price."""
         return f"{self.name} - NPR {self.price_npr:.2f}"
 
     @property
@@ -65,6 +68,8 @@ class Plan(TimeStampedModel):
 
 
 class MembershipStatus(models.TextChoices):
+    """Lifecycle states for a user's membership record."""
+
     PENDING = "pending", "Pending Payment"
     ACTIVE = "active", "Active"
     EXPIRED = "expired", "Expired"
@@ -116,10 +121,12 @@ class Membership(CoreBaseModel):
         ]
 
     def __str__(self):
+        """Return a readable summary of member email, plan code, and status."""
         return f"Membership({self.user.email}, {self.plan.code}, {self.status})"
 
     @property
     def is_currently_active(self) -> bool:
+        """Return True if status is ACTIVE and end_date has not yet passed."""
         if self.status != MembershipStatus.ACTIVE:
             return False
         if self.end_date and timezone.now() >= self.end_date:
@@ -171,6 +178,8 @@ class Membership(CoreBaseModel):
         self.cancellation_reason = reason
         self.save(update_fields=["status", "cancelled_at", "cancellation_reason", "updated_at"])
 
+        # If an active paid membership is cancelled early, reschedule any queued free trial
+        # to start immediately rather than waiting for the cancelled plan's original end date.
         if start_trial_now:
             trial = Membership.objects.filter(
                 user=self.user,

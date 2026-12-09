@@ -15,11 +15,13 @@ class HasCurrentConsent(permissions.BasePermission):
     code = "consent_required"
 
     def has_permission(self, request, view):
+        """Verify the authenticated user has accepted all active mandatory policies."""
+        # Let unauthenticated requests fail normally instead of raising a consent-specific error.
         if not request.user or not request.user.is_authenticated:
             return False
 
         if check_user_has_current_consent(request.user):
             return True
 
-
+        # Raise PermissionDenied with an explicit error code so clients can route to consent onboarding.
         raise exceptions.PermissionDenied(detail={"detail": self.message, "code": self.code})

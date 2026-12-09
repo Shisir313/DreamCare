@@ -6,8 +6,13 @@ class Failure {
     this.details,
   });
 
+  /// User-facing description of what failed.
   final String message;
+
+  /// Optional machine-readable error code (e.g. `'network_error'`).
   final String? code;
+
+  /// Optional structured error payload from the backend or validator.
   final Map<String, dynamic>? details;
 
   /// Check if failure is due to network issues

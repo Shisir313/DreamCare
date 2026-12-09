@@ -16,13 +16,16 @@ class PrivatePhotoStorage(Storage):
     """Keep local uploads compatible while storing new photos privately in Cloudinary."""
 
     def __init__(self):
+        """Initialize local filesystem fallback storage for non-Cloudinary assets."""
         self.local_storage = FileSystemStorage()
 
     @property
     def cloudinary_enabled(self) -> bool:
+        """Return whether Cloudinary storage is configured via settings."""
         return bool(settings.CLOUDINARY_URL)
 
     def _cloudinary(self):
+        """Parse CLOUDINARY_URL, configure the Cloudinary SDK, and return the module."""
         cloudinary_url = settings.CLOUDINARY_URL
         parsed_url = urlparse(cloudinary_url)
         if (
@@ -53,14 +56,17 @@ class PrivatePhotoStorage(Storage):
 
     @staticmethod
     def _is_cloudinary_name(name: str) -> bool:
+        """Return True when the stored file name targets a Cloudinary asset."""
         return name.startswith(CLOUDINARY_NAME_PREFIX)
 
     @staticmethod
     def _public_id(name: str) -> str:
+        """Strip the storage prefix and file extension to derive the Cloudinary public ID."""
         stored_path = name[len(CLOUDINARY_NAME_PREFIX) :]
         return str(PurePosixPath(stored_path).with_suffix(""))
 
     def get_available_name(self, name: str, max_length: int | None = None) -> str:
+        """Validate name length for Cloudinary or delegate collision handling locally."""
         if self.cloudinary_enabled:
             if max_length is not None and len(name) > max_length:
                 raise ValueError(f"Photo storage name exceeds max_length={max_length}.")
@@ -68,6 +74,7 @@ class PrivatePhotoStorage(Storage):
         return self.local_storage.get_available_name(name, max_length=max_length)
 
     def _save(self, name, content):
+        """Upload new photos as authenticated Cloudinary assets, or save locally when disabled."""
         if not self.cloudinary_enabled:
             return self.local_storage.save(name, content)
 
@@ -75,6 +82,7 @@ class PrivatePhotoStorage(Storage):
         normalized_name = name.replace("\\", "/")
         public_id = str(PurePosixPath("dc") / PurePosixPath(normalized_name).with_suffix(""))
         content.seek(0)
+        # Store with type="authenticated" so assets cannot be fetched without a signed URL.
         result = cloudinary.uploader.upload(
             content,
             public_id=public_id,
@@ -90,6 +98,7 @@ class PrivatePhotoStorage(Storage):
             raise OSError("Cloudinary did not return the uploaded photo identifier.")
 
         stored_name = f"{CLOUDINARY_NAME_PREFIX}{returned_public_id}.{asset_format}"
+        # Django's default FileField.max_length is 100; clean up orphaned asset if exceeded.
         if len(stored_name) > 100:
             cloudinary.uploader.destroy(
                 returned_public_id,
@@ -100,6 +109,7 @@ class PrivatePhotoStorage(Storage):
         return stored_name
 
     def _open(self, name, mode="rb"):
+        """Fetch an authenticated Cloudinary asset via signed URL, or open a local file."""
         if not self._is_cloudinary_name(name):
             return self.local_storage.open(name, mode)
         if mode not in ("rb", "r"):
@@ -117,6 +127,7 @@ class PrivatePhotoStorage(Storage):
             return ContentFile(response.read(), name=name)
 
     def delete(self, name):
+        """Delete a photo from Cloudinary (with CDN invalidation) or local storage."""
         if not self._is_cloudinary_name(name):
             self.local_storage.delete(name)
             return
@@ -132,6 +143,7 @@ class PrivatePhotoStorage(Storage):
             raise OSError("Cloudinary did not confirm photo deletion.")
 
     def exists(self, name) -> bool:
+        """Check whether the photo exists in Cloudinary or local storage."""
         if not self._is_cloudinary_name(name):
             return self.local_storage.exists(name)
 
@@ -147,6 +159,7 @@ class PrivatePhotoStorage(Storage):
         return True
 
     def size(self, name) -> int:
+        """Return the stored photo size in bytes."""
         if not self._is_cloudinary_name(name):
             return self.local_storage.size(name)
 
@@ -159,11 +172,13 @@ class PrivatePhotoStorage(Storage):
         return int(result["bytes"])
 
     def path(self, name) -> str:
+        """Return local filesystem path, or raise NotImplementedError for Cloudinary assets."""
         if self._is_cloudinary_name(name):
             raise NotImplementedError("Cloudinary photos do not have a local filesystem path.")
         return self.local_storage.path(name)
 
     def url(self, name) -> str:
+        """Disallow direct un-audited URLs for Cloudinary assets; use the signed API instead."""
         if self._is_cloudinary_name(name):
             raise NotImplementedError(
                 "Private photos must be accessed through the audited photo API."

@@ -11,6 +11,7 @@ from prescriptions.models import (
 
 @admin.register(Prescription)
 class PrescriptionAdmin(admin.ModelAdmin):
+    """Admin interface for clinical prescriptions and their publication state."""
     list_display = [
         "id",
         "diagnosis",
@@ -40,6 +41,7 @@ class PrescriptionAdmin(admin.ModelAdmin):
 
 @admin.register(PrescriptionAccessAuditLog)
 class PrescriptionAccessAuditLogAdmin(admin.ModelAdmin):
+    """Read-only admin interface for prescription access audit logs."""
     list_display = ["prescription_id", "user_email", "accessed_at", "ip_hash"]
     search_fields = ["prescription__id", "user__email"]
     readonly_fields = ["prescription", "user", "accessed_at", "ip_hash", "user_agent_hash"]
@@ -48,14 +50,17 @@ class PrescriptionAccessAuditLogAdmin(admin.ModelAdmin):
         return obj.user.email
 
     def has_add_permission(self, request):
+        # Audit logs are system-generated only and must not be manually forged.
         return False
 
     def has_change_permission(self, request, obj=None):
+        # Audit logs are append-only and immutable.
         return False
 
 
 @admin.register(WeeklyCheckIn)
 class WeeklyCheckInAdmin(admin.ModelAdmin):
+    """Admin interface for patient weekly skin progress check-ins."""
     list_display = [
         "id",
         "patient_email",

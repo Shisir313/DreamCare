@@ -36,6 +36,7 @@ class StaggeredList extends StatelessWidget {
               duration: fadeInDuration,
               curve: Curves.easeOut,
             )
+            // Slide along X or Y depending on layout axis to match list flow direction.
             .slideX(
               begin: axis == Axis.horizontal ? -slideOffset : 0,
               end: 0,
@@ -77,6 +78,7 @@ class StaggeredGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GridView.builder(
+      // Shrink-wrap and disable inner scrolling so the grid embeds inside parent scrollables.
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -231,6 +233,7 @@ class CascadeAnimation extends StatelessWidget {
   }
 }
 
+/// Entrance animation presets supported by [CascadeAnimation].
 enum CascadeAnimationType { slideUp, slideLeft, slideRight, scale, fadeIn }
 
 /// Row with staggered children

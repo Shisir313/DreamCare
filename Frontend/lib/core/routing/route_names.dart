@@ -2,6 +2,7 @@
 /// Using path-style naming for go_router
 library;
 
+/// Centralized route path constants and path builders for `go_router`.
 class RouteNames {
   RouteNames._();
 

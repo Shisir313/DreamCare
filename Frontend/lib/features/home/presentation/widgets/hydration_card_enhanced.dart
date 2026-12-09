@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../providers/water_tracking_provider.dart';
 import 'animated_water_glass.dart';
 
+/// Dashboard card displaying interactive daily hydration tracking, stats, undo, and reminder controls.
 class HydrationCardEnhanced extends ConsumerStatefulWidget {
   const HydrationCardEnhanced({super.key});
 
@@ -14,6 +15,7 @@ class HydrationCardEnhanced extends ConsumerStatefulWidget {
 }
 
 class _HydrationCardEnhancedState extends ConsumerState<HydrationCardEnhanced> {
+  // Local override for immediate UI feedback before the provider state refreshes.
   bool? _remindersEnabled;
   bool _isUpdatingReminders = false;
   bool _isUndoingGlass = false;
@@ -148,6 +150,7 @@ class _HydrationCardEnhancedState extends ConsumerState<HydrationCardEnhanced> {
                   ],
                 ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.2, end: 0),
                 const SizedBox(height: 16),
+                // Use Wrap so action buttons reflow cleanly on narrow screens.
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,

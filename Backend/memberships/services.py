@@ -17,6 +17,7 @@ FREE_TRIAL_PLAN = {
     "description": "A 30-day trial with unlimited consultations and full membership access.",
     "price_paisa": 0,
     "duration_days": 30,
+    # Unlimited consultations during trial are handled specially in consume_consultation_entitlement.
     "consultations_included": 0,
     "checkins_included": 4,
     "features": [
@@ -24,6 +25,7 @@ FREE_TRIAL_PLAN = {
         "4 weekly photo skin check-ins",
         "Full access to paid membership features",
     ],
+    # Keep inactive so the trial does not appear in public paid-plan listings.
     "is_active": False,
 }
 
@@ -109,6 +111,7 @@ def grant_free_trial(user) -> Membership | None:
         .order_by("-end_date")
         .first()
     )
+    # A non-expiring active membership has no end_date to schedule the trial after.
     if active_membership and active_membership.end_date is None:
         logger.info("Free trial skipped for user_id=%s with a non-expiring membership", user.id)
         return None
@@ -193,6 +196,7 @@ def activate_membership(membership: Membership) -> Membership:
 
 def _get_current_membership(user) -> Membership | None:
     """Return a live membership, activating a queued free trial after paid access ends."""
+    # Lock active rows to prevent concurrent requests from double-expiring or double-consuming.
     active_memberships = (
         Membership.objects.select_for_update()
         .filter(user=user, status=MembershipStatus.ACTIVE)

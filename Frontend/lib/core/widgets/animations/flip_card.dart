@@ -41,6 +41,7 @@ class _FlipCardState extends State<FlipCard>
       end: 1,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
+    // Sync initial controller value when mounted already flipped.
     if (_isFlipped) {
       _controller.value = 1.0;
     }
@@ -70,6 +71,7 @@ class _FlipCardState extends State<FlipCard>
         animation: _animation,
         builder: (context, child) {
           final angle = _animation.value * math.pi;
+          // Set perspective matrix entry (row 3, col 2) for 3D Y-axis rotation depth.
           final transform = Matrix4.identity()
             ..setEntry(3, 2, 0.001)
             ..rotateY(angle);
@@ -77,6 +79,7 @@ class _FlipCardState extends State<FlipCard>
           return Transform(
             transform: transform,
             alignment: Alignment.center,
+            // Swap to back past 90° and counter-rotate by pi so back content isn't mirrored.
             child: angle >= math.pi / 2
                 ? Transform(
                     transform: Matrix4.identity()..rotateY(math.pi),
@@ -115,6 +118,7 @@ class _Card3DState extends State<Card3D> {
   void _updateRotation(PointerEvent event, Size size) {
     if (!widget.enableTilt || size.isEmpty) return;
 
+    // Normalize pointer offset around center and map Y offset to X rotation for natural tilt.
     final dx = (event.localPosition.dx - size.width / 2) / size.width;
     final dy = (event.localPosition.dy - size.height / 2) / size.height;
 
@@ -147,6 +151,7 @@ class _Card3DState extends State<Card3D> {
         onPointerUp: (_) => _resetRotation(),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
+          // Apply perspective entry so tilt rotation renders with 3D depth.
           transform: Matrix4.identity()
             ..setEntry(3, 2, 0.001)
             ..rotateX(_rotateX)
@@ -196,6 +201,7 @@ class _ExpandableFlipCardState extends State<ExpandableFlipCard>
       curve: Curves.easeInOut,
     );
 
+    // Snap expansion controller open when widget initializes expanded.
     if (_isExpanded) {
       _controller.value = 1.0;
     }

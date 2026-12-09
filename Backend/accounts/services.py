@@ -27,6 +27,7 @@ def register_patient(*, email: str, password: str, name: str = "", phone: str = 
     if phone and User.objects.filter(phone=phone).exists():
         raise ValidationError({"phone": ["An account with this phone number already exists."]})
 
+    # Enforce PATIENT role regardless of input so public signup cannot escalate privileges.
     user = User.objects.create_user(
         email=email,
         password=password,
@@ -34,6 +35,7 @@ def register_patient(*, email: str, password: str, name: str = "", phone: str = 
         phone=phone,
         role=UserRole.PATIENT,
     )
+    # Provision trial inside the atomic block so user creation rolls back if trial setup fails.
     grant_free_trial(user)
     logger.info("New patient registered successfully: user_id=%s", user.id)
     return user
@@ -44,11 +46,11 @@ def authenticate_user_by_credentials(*, identifier: str, password: str) -> User:
     identifier = identifier.strip()
     user = None
 
-    # Check by email first
+    # Route by identifier format: Django's authenticate() expects email (USERNAME_FIELD).
     if "@" in identifier:
         user = authenticate(username=identifier.lower(), password=password)
     else:
-        # Lookup by phone
+        # Phone login requires manual lookup and password verification.
         try:
             matched_user = User.objects.get(phone=identifier)
             if matched_user.check_password(password):
@@ -70,6 +72,7 @@ def authenticate_user_by_credentials(*, identifier: str, password: str) -> User:
 def create_jwt_tokens_for_user(user: User) -> dict:
     """Generate SimpleJWT access and refresh tokens for user."""
     refresh = RefreshToken.for_user(user)
+    # Embed identity/role claims so clients and middleware can read them without DB lookups.
     refresh["email"] = user.email
     refresh["role"] = user.role
     refresh["name"] = user.name
@@ -105,9 +108,10 @@ def request_password_reset(identifier: str) -> PasswordResetToken | None:
         user = User.objects.filter(phone=identifier, is_active=True).first()
 
     if not user:
+        # Return None silently so callers can send a generic response and prevent enumeration.
         return None
 
-    # Invalidate previous tokens
+    # Invalidate prior unused tokens so only the latest reset code/token remains valid.
     PasswordResetToken.objects.filter(user=user, is_used=False).update(is_used=True)
     token = PasswordResetToken.generate(user=user)
     logger.info("Password reset token generated: user_id=%s", user.id)
@@ -117,6 +121,7 @@ def request_password_reset(identifier: str) -> PasswordResetToken | None:
 @transaction.atomic
 def reset_password_with_token_or_code(*, code_or_token: str, new_password: str) -> User:
     """Reset password using 6-digit code or URL-safe token."""
+    # Lock the token row inside the transaction to prevent concurrent double-redemption.
     reset_record = (
         PasswordResetToken.objects.select_for_update()
         .filter(is_used=False)
@@ -147,6 +152,7 @@ def request_email_verification(user: User) -> EmailVerificationToken:
 @transaction.atomic
 def verify_email_with_token(token: str) -> User:
     """Mark user email as verified given a valid token."""
+    # Lock the token row inside the transaction to prevent concurrent double-verification.
     token_record = (
         EmailVerificationToken.objects.select_for_update()
         .filter(token=token, is_used=False)
@@ -247,7 +253,7 @@ def hard_delete_user_account(user: User) -> dict:
     if user.profile_photo:
         user.profile_photo.delete(save=False)
 
-    # 1. Delete physical files from private media storage
+    # 1. Delete physical files before user.delete() since DB cascade removes photo records.
     for photo in user.face_photos.all():
         if photo.image_file:
             photo.image_file.delete(save=False)

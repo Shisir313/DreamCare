@@ -3,8 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 
-/// Help center screen
+/// Displays frequently asked questions and support contact options.
 class HelpCenterScreen extends StatelessWidget {
+  /// Creates a [HelpCenterScreen].
   const HelpCenterScreen({super.key});
 
   @override

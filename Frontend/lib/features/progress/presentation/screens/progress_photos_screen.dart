@@ -6,7 +6,10 @@ import '../../data/repositories/progress_repository.dart';
 import '../../domain/models/progress_photo.dart';
 import 'weekly_check_in_screen.dart';
 
+/// Displays a grid of uploaded skin progress photos with pull-to-refresh
+/// and quick navigation to submit a new weekly check-in.
 class ProgressPhotosScreen extends ConsumerStatefulWidget {
+  /// Creates a [ProgressPhotosScreen].
   const ProgressPhotosScreen({super.key});
 
   @override
@@ -50,6 +53,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
     final submitted = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const WeeklyCheckInScreen()),
     );
+    // Refresh the gallery only when the user actually uploaded new check-in photos.
     if (submitted == true && mounted) {
       await _loadPhotos();
     }
@@ -99,6 +103,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
               onRefresh: _loadPhotos,
               child: _photos!.isEmpty
                   ? ListView(
+                      // AlwaysScrollableScrollPhysics keeps pull-to-refresh active on an empty list.
                       physics: const AlwaysScrollableScrollPhysics(),
                       children: [
                         const SizedBox(height: 160),

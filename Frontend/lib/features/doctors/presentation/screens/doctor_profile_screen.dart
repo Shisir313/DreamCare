@@ -110,6 +110,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
               final shareText =
                   '${doctor.name} ($specialty$clinic) on Dreamcare';
               await Clipboard.setData(ClipboardData(text: shareText));
+              // Guard against using context across the async clipboard call.
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
@@ -299,6 +300,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   }
 
   String _initials(String name) {
+    // Strip the "Dr." honorific so avatars show the doctor's name initial instead of 'D'.
     final words = name.replaceFirst(RegExp(r'^Dr\.?\s*'), '').split(' ');
     if (words.isEmpty || words.first.isEmpty) return '?';
     return words.first[0].toUpperCase();

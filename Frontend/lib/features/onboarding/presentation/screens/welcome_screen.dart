@@ -5,8 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
 
-/// Welcome screen - first step of onboarding
+/// Entry welcome screen introducing Dreamcare before the onboarding flow.
 class WelcomeScreen extends ConsumerWidget {
+  /// Creates a [WelcomeScreen].
   const WelcomeScreen({super.key});
 
   @override
@@ -16,6 +17,8 @@ class WelcomeScreen extends ConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
+        // LayoutBuilder + IntrinsicHeight keeps Spacer centering on tall screens
+        // while still allowing vertical scrolling on compact viewports.
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(

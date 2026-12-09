@@ -10,7 +10,9 @@ import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/inputs/password_field.dart';
 import '../../../auth/presentation/providers/auth_provider_simple.dart';
 
+/// Screen allowing authenticated users to update their account password.
 class ChangePasswordScreen extends ConsumerStatefulWidget {
+  /// Creates a [ChangePasswordScreen].
   const ChangePasswordScreen({super.key});
 
   @override
@@ -55,6 +57,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         );
         context.pop();
       case Error(failure: final failure):
+        // Surface backend field-level validation errors directly under each input.
         setState(() {
           _currentPasswordError = _detailMessage(
             failure.details?['current_password'],
@@ -113,6 +116,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       _currentPasswordError ??
                       Validators.required(value, 'Current password'),
                   onChanged: (_) {
+                    // Clear stale server-side error as soon as the user edits the field.
                     if (_currentPasswordError != null) {
                       setState(() => _currentPasswordError = null);
                     }
@@ -127,6 +131,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                   validator: (value) =>
                       _newPasswordError ?? Validators.password(value),
                   onChanged: (_) {
+                    // Clear stale server-side error as soon as the user edits the field.
                     if (_newPasswordError != null) {
                       setState(() => _newPasswordError = null);
                     }

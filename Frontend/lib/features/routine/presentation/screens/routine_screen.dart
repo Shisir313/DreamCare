@@ -5,6 +5,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../providers/routine_provider.dart';
 
+/// Full-page view of the user's morning and evening skincare routine with step completion tracking.
 class RoutineScreen extends ConsumerWidget {
   const RoutineScreen({super.key});
 
@@ -17,6 +18,7 @@ class RoutineScreen extends ConsumerWidget {
       await ref
           .read(apiClientProvider)
           .post<Map<String, dynamic>>('/routines/tasks/${task.id}/toggle/');
+      // Refetch the routine so progress bar and checkboxes reflect the updated server state.
       ref.invalidate(currentRoutineProvider);
     } catch (error) {
       if (context.mounted) {
@@ -43,6 +45,7 @@ class RoutineScreen extends ConsumerWidget {
           ),
         ),
         data: (routine) {
+          // Group steps by period and compute overall completion for the header progress bar.
           final morning = routine.tasks
               .where((task) => task.period.toLowerCase() == 'morning')
               .toList();

@@ -53,16 +53,20 @@ class DoctorSerializer(serializers.ModelSerializer):
         ]
 
     def get_name(self, obj: DermatologistProfile) -> str:
+        """Return the doctor's display name prefixed with 'Dr.'."""
         full_name = obj.user.get_full_name()
         if not full_name:
+            # Fall back to email local-part when no name is set on the user account
             full_name = obj.user.email.split("@")[0].title()
         return f"Dr. {full_name}" if not full_name.startswith("Dr.") else full_name
 
     def get_availableDays(self, obj: DermatologistProfile) -> list[int]:
+        """Return ISO weekday numbers (1=Mon..6=Sat) when consultations are offered."""
         # Days 1=Monday through 7=Sunday
         return [1, 2, 3, 4, 5, 6]
 
     def get_isAvailableToday(self, obj: DermatologistProfile) -> bool:
+        """Return whether the doctor has at least one unbooked slot today."""
         today = timezone.localdate()
         return obj.slots.filter(
             start_time__date=today,
@@ -84,25 +88,33 @@ class TimeSlotSerializer(serializers.ModelSerializer):
         fields = ["id", "startTime", "endTime", "isAvailable", "timeRange"]
 
     def get_isAvailable(self, obj: AvailabilitySlot) -> bool:
+        """Return True if the slot has not been booked."""
         return not obj.is_booked
 
     def get_timeRange(self, obj: AvailabilitySlot) -> str:
+        """Format slot start and end times as 'HH:MM - HH:MM' in local timezone."""
+        # Convert stored UTC timestamps to local timezone for user-facing display
         local_start = timezone.localtime(obj.start_time)
         local_end = timezone.localtime(obj.end_time)
         return f"{local_start.strftime('%H:%M')} - {local_end.strftime('%H:%M')}"
 
 
 class CreateSlotRequestSerializer(serializers.Serializer):
+    """Request payload for creating a dermatologist availability slot."""
+
     start_time = serializers.DateTimeField()
     end_time = serializers.DateTimeField()
 
     def validate(self, attrs):
+        """Ensure the slot end time is strictly after the start time."""
         if attrs["end_time"] <= attrs["start_time"]:
             raise serializers.ValidationError({"end_time": "End time must be after start time."})
         return attrs
 
 
 class BookAppointmentRequestSerializer(serializers.Serializer):
+    """Request payload for booking a consultation appointment."""
+
     slot_id = serializers.UUIDField()
     type = serializers.ChoiceField(
         choices=AppointmentType.choices,
@@ -112,10 +124,14 @@ class BookAppointmentRequestSerializer(serializers.Serializer):
 
 
 class RescheduleAppointmentRequestSerializer(serializers.Serializer):
+    """Request payload for rescheduling an appointment to a new slot."""
+
     new_slot_id = serializers.UUIDField()
 
 
 class CancelAppointmentRequestSerializer(serializers.Serializer):
+    """Request payload for cancelling an appointment with an optional reason."""
+
     reason = serializers.CharField(required=False, allow_blank=True, default="")
 
 
@@ -160,6 +176,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
 
 
 class VideoTokenResponseSerializer(serializers.Serializer):
+    """Response payload containing Agora RTC credentials for joining a video call."""
+
     roomChannel = serializers.CharField()
     token = serializers.CharField()
     appId = serializers.CharField()

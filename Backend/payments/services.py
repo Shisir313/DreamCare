@@ -91,7 +91,7 @@ def initiate_payment_checkout(*, order: PaymentOrder, gateway_name: str, return_
 
     initiate_result = adapter.initiate_payment(attempt, return_url=return_url)
 
-    # If gateway returned custom reference (like Khalti pidx), update attempt_reference
+    # Khalti generates its own server-side pidx on initiate; replace our provisional reference so S2S lookup matches
     if "pidx" in initiate_result and initiate_result["pidx"]:
         attempt.attempt_reference = initiate_result["pidx"]
 
@@ -116,6 +116,7 @@ def verify_payment_attempt(
     actor=None,
 ) -> tuple[bool, PaymentAttempt]:
     """Execute authoritative server-to-server gateway status check and activate resources."""
+    # Acquire row-level lock to serialize concurrent client/webhook verifications and prevent double activation
     attempt = (
         PaymentAttempt.objects.select_for_update()
         .filter(attempt_reference=attempt_reference)
@@ -146,7 +147,7 @@ def verify_payment_attempt(
 
     # 3. Handle verification outcome
     if result.is_successful:
-        # Amount match sanity check
+        # Defense-in-depth: reject if gateway-confirmed amount differs from the order's integer paisa total
         if result.amount_paisa != order.amount_paisa:
             attempt.status = AttemptStatus.FAILED
             attempt.gateway_response_raw = result.raw_response or {}
@@ -208,6 +209,7 @@ def verify_payment_attempt(
 
 def reconcile_pending_payment_attempts() -> dict[str, int]:
     """Background reconciliation job for orphaned initiated attempts (Celery task)."""
+    # Wait 5 minutes before polling so in-flight user checkouts are not prematurely settled
     stale_time = timezone.now() - timedelta(minutes=5)
     pending_attempts = PaymentAttempt.objects.filter(
         status=AttemptStatus.INITIATED,

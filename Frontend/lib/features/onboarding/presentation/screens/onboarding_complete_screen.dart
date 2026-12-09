@@ -6,8 +6,9 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
 import '../providers/onboarding_provider.dart';
 
-/// Onboarding complete screen - final step
+/// Final onboarding screen confirming setup completion before entering the app.
 class OnboardingCompleteScreen extends ConsumerWidget {
+  /// Creates an [OnboardingCompleteScreen].
   const OnboardingCompleteScreen({super.key});
 
   @override
@@ -17,6 +18,8 @@ class OnboardingCompleteScreen extends ConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
+        // LayoutBuilder + IntrinsicHeight keeps Spacer centering on tall screens
+        // while still allowing vertical scrolling on compact viewports.
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(

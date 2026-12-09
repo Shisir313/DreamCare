@@ -10,6 +10,8 @@ from core.models import CoreBaseModel, TimeStampedModel
 
 
 class PolicyType(models.TextChoices):
+    """Supported legal, privacy, and clinical consent policy categories."""
+
     TERMS_OF_SERVICE = "terms_of_service", "Terms of Service"
     PRIVACY_POLICY = "privacy_policy", "Privacy Policy"
     HEALTH_DATA_CONSENT = "health_data_consent", "Health Data Consent"
@@ -45,10 +47,12 @@ class ConsentPolicy(TimeStampedModel):
 
     class Meta:
         db_table = "consent_policy"
+        # Prevent duplicate version strings per policy type while allowing version history.
         unique_together = ("policy_type", "version")
         ordering = ["policy_type", "-version"]
 
     def __str__(self):
+        """Return a human-readable summary of policy type, version, and active flag."""
         return f"{self.get_policy_type_display()} v{self.version} ({'Active' if self.is_active else 'Inactive'})"
 
 
@@ -85,9 +89,11 @@ class ConsentRecord(CoreBaseModel):
         ordering = ["-accepted_at"]
 
     def __str__(self):
+        """Return an audit summary showing the user, policy version, and timestamp."""
         return f"{self.user.email} accepted {self.policy_type} v{self.policy_version} at {self.accepted_at}"
 
     @staticmethod
     def hash_value(value: str) -> str:
         """Compute SHA-256 hash of a string value."""
+        # Strip surrounding whitespace so header formatting differences produce consistent hashes.
         return hashlib.sha256(value.strip().encode("utf-8")).hexdigest()

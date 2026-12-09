@@ -9,6 +9,7 @@ enum AppointmentStatus {
   cancelled,
   noShow;
 
+  /// Human-readable label for this status.
   String get displayName {
     switch (this) {
       case AppointmentStatus.scheduled:
@@ -32,6 +33,7 @@ enum AppointmentType {
   video,
   inPerson;
 
+  /// Human-readable label for this consultation type.
   String get displayName {
     switch (this) {
       case AppointmentType.video:
@@ -58,6 +60,7 @@ class TimeSlot {
   final bool isAvailable;
   final String? range;
 
+  /// Formatted time range, preferring the server-supplied [range] when present.
   String get timeRange => range ?? _formattedRange;
 
   String get _formattedRange {
@@ -67,6 +70,7 @@ class TimeSlot {
     return '$start - $end';
   }
 
+  /// Returns a copy of this slot with the given fields replaced.
   TimeSlot copyWith({
     String? id,
     DateTime? startTime,
@@ -122,6 +126,7 @@ class Appointment {
   final String? roomChannel;
   final DateTime? createdAt;
 
+  /// Relative date label ('Today', 'Tomorrow') or `d/m/yyyy` fallback.
   String get dateText {
     final now = DateTime.now();
     final diff = dateTime.difference(now).inDays;
@@ -132,13 +137,18 @@ class Appointment {
     return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
   }
 
+  /// Zero-padded 24-hour time string (`HH:mm`).
   String get timeText {
     return '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
   }
 
+  /// Formatted consultation fee in Nepalese Rupees.
   String get feeText => 'Rs $fee';
 
+  /// Whether the scheduled appointment time is in the past.
   bool get isPast => dateTime.isBefore(DateTime.now());
+
+  /// Whether the appointment falls on the current calendar day.
   bool get isToday {
     final now = DateTime.now();
     return dateTime.year == now.year &&
@@ -146,6 +156,7 @@ class Appointment {
         dateTime.day == now.day;
   }
 
+  /// Returns a copy of this appointment with the given fields replaced.
   Appointment copyWith({
     String? id,
     String? doctorId,

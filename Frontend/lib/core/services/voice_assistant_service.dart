@@ -28,15 +28,25 @@ class VoiceAssistantService {
   Timer? _statusFinishTimer;
   String _recognizedWords = '';
 
+  /// Whether speech-to-text is currently actively listening.
   bool get isListening => _isListening;
+
+  /// Whether text-to-speech is currently speaking.
   bool get isSpeaking => _isSpeaking;
+
+  /// Whether speech recognition is available on this device.
   bool get isSpeechAvailable => _speech.isAvailable;
+
+  /// Whether runtime microphone permission has been granted.
   bool get hasMicPermission => _hasMicPermission;
 
-  // Listeners for UI state synchronisation
+  /// Notifier emitting TTS speaking state changes for UI synchronization.
   ValueNotifier<bool> isSpeakingNotifier = ValueNotifier<bool>(false);
+
+  /// Notifier emitting STT listening state changes for UI synchronization.
   ValueNotifier<bool> isListeningNotifier = ValueNotifier<bool>(false);
 
+  /// Configures TTS voice settings, requests mic permission, and initializes STT.
   Future<void> initialize() async {
     if (_isInitialized) return;
 
@@ -217,6 +227,7 @@ class VoiceAssistantService {
           _isListening = false;
           isListeningNotifier.value = false;
           if (_listenCompleter != null && !_listenCompleter!.isCompleted) {
+            // Delay completion briefly because some platforms emit `done` just before the final result.
             _statusFinishTimer?.cancel();
             _statusFinishTimer = Timer(
               const Duration(milliseconds: 250),

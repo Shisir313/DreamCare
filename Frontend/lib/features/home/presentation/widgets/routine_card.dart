@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/cards/standard_card.dart';
 import '../../../routine/presentation/providers/routine_provider.dart';
 
+/// Home dashboard card summarizing today's morning and evening skincare routine steps.
 class RoutineCard extends ConsumerWidget {
   const RoutineCard({super.key});
 
@@ -19,6 +20,7 @@ class RoutineCard extends ConsumerWidget {
       await ref
           .read(apiClientProvider)
           .post<Map<String, dynamic>>('/routines/tasks/${task.id}/toggle/');
+      // Refetch the routine so completion counts and chip states stay in sync with the server.
       ref.invalidate(currentRoutineProvider);
     } catch (error) {
       if (context.mounted) {
@@ -66,6 +68,7 @@ class RoutineCard extends ConsumerWidget {
               if (routine.tasks.isEmpty) {
                 return const Text('No routine has been assigned yet.');
               }
+              // Split tasks into morning and evening sections for compact dashboard display.
               final morning = routine.tasks
                   .where((task) => task.period.toLowerCase() == 'morning')
                   .toList();

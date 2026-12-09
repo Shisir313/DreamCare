@@ -5,9 +5,12 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../domain/models/prescription.dart';
 import '../../data/repositories/prescriptions_repository.dart';
 
+/// Screen displaying the full details, medications, lab tests, and notes for a prescription.
 class PrescriptionDetailsScreen extends ConsumerStatefulWidget {
+  /// Creates a [PrescriptionDetailsScreen] for [prescriptionId].
   const PrescriptionDetailsScreen({required this.prescriptionId, super.key});
 
+  /// Identifier of the prescription to fetch and display.
   final String prescriptionId;
 
   @override
@@ -36,6 +39,7 @@ class _PrescriptionDetailsScreenState
       final prescription = await ref
           .read(prescriptionsRepositoryProvider)
           .getPrescription(widget.prescriptionId);
+      // Guard against state updates if the screen was disposed during the request.
       if (!mounted) return;
       setState(() {
         _prescription = prescription;

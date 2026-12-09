@@ -5,7 +5,9 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../data/repositories/appointment_repository.dart';
 import '../../domain/models/appointment.dart';
 
+/// Screen displaying the user's upcoming and past appointments.
 class AppointmentsListScreen extends StatefulWidget {
+  /// Creates an [AppointmentsListScreen].
   const AppointmentsListScreen({super.key});
 
   @override
@@ -54,6 +56,7 @@ class _AppointmentsListScreenState extends State<AppointmentsListScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Exclude completed, cancelled, and past appointments from the Upcoming tab.
     final upcoming = _appointments
         .where(
           (appointment) =>
@@ -194,6 +197,7 @@ class _AppointmentList extends StatelessWidget {
 
   String _doctorInitial(String? name) {
     if (name == null || name.trim().isEmpty) return '?';
+    // Strip the "Dr." honorific so avatars show the doctor's name initial instead of 'D'.
     final cleaned = name.replaceFirst(RegExp(r'^Dr\.?\s*'), '').trim();
     return cleaned.isEmpty ? '?' : cleaned[0].toUpperCase();
   }

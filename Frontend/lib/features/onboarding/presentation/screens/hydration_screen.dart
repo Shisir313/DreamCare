@@ -8,8 +8,9 @@ import '../../../../core/widgets/onboarding/onboarding_step_indicator.dart';
 import '../../domain/models/hydration_profile.dart';
 import '../providers/onboarding_provider.dart';
 
-/// Onboarding screen 3: Hydration Goals
+/// Onboarding step 3: collects daily water intake goal and reminder preference.
 class HydrationScreen extends ConsumerStatefulWidget {
+  /// Creates a [HydrationScreen].
   const HydrationScreen({super.key});
 
   @override
@@ -21,6 +22,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
   bool _enableReminders = true;
 
   void _continue() {
+    // Convert glass count (250 ml each) to milliliters for the domain model.
     final hydrationProfile = HydrationProfile(
       dailyGoalML: _dailyGoal * 250,
       remindersEnabled: _enableReminders,

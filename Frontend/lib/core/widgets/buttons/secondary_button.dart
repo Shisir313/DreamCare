@@ -22,6 +22,7 @@ class SecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Disable interaction while loading to prevent duplicate submissions.
     Widget button = icon != null
         ? OutlinedButton.icon(
             onPressed: isLoading ? null : onPressed,

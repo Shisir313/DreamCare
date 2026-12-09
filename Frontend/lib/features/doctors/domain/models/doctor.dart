@@ -5,6 +5,7 @@ enum DoctorSpecialty {
   aesthetician,
   trichologist;
 
+  /// Human-readable specialty name.
   String get displayName {
     switch (this) {
       case DoctorSpecialty.dermatologist:
@@ -18,6 +19,7 @@ enum DoctorSpecialty {
     }
   }
 
+  /// Short summary of the clinical focus for this specialty.
   String get description {
     switch (this) {
       case DoctorSpecialty.dermatologist:
@@ -72,13 +74,22 @@ class Doctor {
   final DateTime? nextAvailableDate;
   final String? specialtyLabel;
 
+  /// Display label for the specialty, preferring [specialtyLabel] if provided.
   String get specialtyText => specialtyLabel ?? specialty.displayName;
 
+  /// Formatted years of experience label.
   String get experienceText => '$experience+ years';
+
+  /// Formatted consultation fee in Nepalese Rupees.
   String get feeText => 'Rs $consultationFee';
+
+  /// Rating formatted to one decimal place.
   String get ratingText => rating.toStringAsFixed(1);
+
+  /// Formatted total review count label.
   String get reviewsText => '$totalReviews reviews';
 
+  /// Returns a copy of this doctor with the given fields replaced.
   Doctor copyWith({
     String? id,
     String? name,

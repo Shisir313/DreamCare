@@ -12,6 +12,7 @@ import 'auth_repository.dart';
 
 /// Production authentication repository connecting to the Django DRF backend
 class RealAuthRepository implements AuthRepository {
+  /// Creates a [RealAuthRepository] with optional [Dio] and [SecureStorageService] overrides for testing.
   RealAuthRepository({Dio? dio, SecureStorageService? secureStorage})
     : _dio =
           dio ??
@@ -22,6 +23,7 @@ class RealAuthRepository implements AuthRepository {
               receiveTimeout: ApiConstants.receiveTimeout,
               headers: const {
                 'Content-Type': 'application/json',
+                // Required to bypass ngrok's browser interstitial during local tunnel testing.
                 'ngrok-skip-browser-warning': 'true',
               },
             ),
@@ -34,12 +36,14 @@ class RealAuthRepository implements AuthRepository {
   @override
   Future<Result<(User, AuthTokens)>> login(LoginRequest request) async {
     try {
+      // Preserve email formatting if '@' is present; otherwise normalize phone digits.
       final identifier = request.phone.contains('@')
           ? request.phone.trim()
           : Validators.cleanPhone(request.phone);
       final response = await _dio.post(
         '/auth/login/',
         data: {
+          // Backend accepts either 'phone' or 'email'; populate 'email' only when an email is entered.
           'phone': identifier,
           'email': identifier.contains('@') ? identifier : '',
           'password': request.password,
@@ -209,6 +213,7 @@ class RealAuthRepository implements AuthRepository {
         data: {
           if (name != null) 'name': name,
           if (phone != null) 'phone': phone,
+          // Backend expects an ISO-8601 date string (YYYY-MM-DD) without time component.
           if (dateOfBirth != null)
             'date_of_birth': dateOfBirth.toIso8601String().split('T').first,
         },
@@ -296,6 +301,7 @@ class RealAuthRepository implements AuthRepository {
         data: {'password': password},
         options: Options(headers: {'Authorization': 'Bearer $access'}),
       );
+      // Wipe local tokens/user ID immediately after server-side deletion succeeds.
       await _secureStorage.clearAll();
       return Result.success(null);
     } on DioException catch (e) {
@@ -303,10 +309,12 @@ class RealAuthRepository implements AuthRepository {
     }
   }
 
+  /// Maps [DioException] responses and transport failures into domain [Failure] instances.
   Failure _handleDioError(DioException e) {
     if (e.response != null && e.response?.data != null) {
       final data = e.response!.data;
       if (data is Map) {
+        // Prefer structured DRF `{error: {code, message, details}}` envelope when present.
         if (data.containsKey('error') && data['error'] is Map) {
           final errMap = data['error'] as Map;
           final details = _errorDetails(errMap['details']);

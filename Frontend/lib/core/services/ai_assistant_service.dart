@@ -279,6 +279,7 @@ Keep answers under 40 words so voice is fast and adorable!
     return false;
   }
 
+  /// Clears the accumulated conversation history so the next session starts fresh.
   void clearHistory() {
     _conversationHistory.clear();
   }

@@ -6,6 +6,8 @@ from consent.models import ConsentPolicy, ConsentRecord
 
 
 class ConsentPolicySerializer(serializers.ModelSerializer):
+    """Serializer for consent policies with per-user acceptance status."""
+
     is_accepted = serializers.SerializerMethodField()
 
     class Meta:
@@ -23,6 +25,8 @@ class ConsentPolicySerializer(serializers.ModelSerializer):
         )
 
     def get_is_accepted(self, obj) -> bool:
+        """Return whether the requesting user has accepted this specific policy version."""
+        # Guard against missing request context (e.g., OpenAPI schema generation) or anonymous users.
         user = self.context.get("request").user if "request" in self.context else None
         if not user or not user.is_authenticated:
             return False
@@ -34,14 +38,20 @@ class ConsentPolicySerializer(serializers.ModelSerializer):
 
 
 class PolicyAcceptItemSerializer(serializers.Serializer):
+    """Serializer for a single policy type and version pair to accept."""
+
     policy_type = serializers.CharField(max_length=50)
     version = serializers.CharField(max_length=20)
 
 
 class AcceptConsentRequestSerializer(serializers.Serializer):
+    """Request payload serializer for accepting one or more policies."""
+
     consents = PolicyAcceptItemSerializer(many=True)
 
 
 class ConsentStatusResponseSerializer(serializers.Serializer):
+    """Response serializer summarizing compliance and remaining mandatory policies."""
+
     has_current_consent = serializers.BooleanField()
     missing_policies = ConsentPolicySerializer(many=True)

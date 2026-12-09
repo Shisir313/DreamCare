@@ -3,15 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_client.dart';
 import '../../domain/models/prescription.dart';
 
+/// Provides the [PrescriptionsRepository] backed by [apiClientProvider].
 final prescriptionsRepositoryProvider = Provider<PrescriptionsRepository>((ref) {
   return PrescriptionsRepository(apiClient: ref.read(apiClientProvider));
 });
 
+/// Repository for fetching patient prescriptions from the backend API.
 class PrescriptionsRepository {
+  /// Creates a [PrescriptionsRepository] using [apiClient].
   const PrescriptionsRepository({required this.apiClient});
 
+  /// HTTP client used to call prescription endpoints.
   final ApiClient apiClient;
 
+  /// Fetches all prescriptions, sorted newest-first, optionally filtered by [status].
   Future<List<Prescription>> getPrescriptions({
     PrescriptionStatus? status,
   }) async {
@@ -28,6 +33,7 @@ class PrescriptionsRepository {
           ),
         )
         .toList();
+    // Sort newest-first and filter client-side since the endpoint returns the full list.
     prescriptions.sort(
       (a, b) => b.prescribedDate.compareTo(a.prescribedDate),
     );
@@ -35,6 +41,7 @@ class PrescriptionsRepository {
     return prescriptions.where((item) => item.status == status).toList();
   }
 
+  /// Fetches a single prescription by its [id].
   Future<Prescription> getPrescription(String id) async {
     final response = await apiClient.get<dynamic>('/prescriptions/$id/');
     final data = response.data;

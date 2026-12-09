@@ -24,6 +24,7 @@ AuthRepository authRepository(Ref ref) {
 
 /// Auth state
 class AuthState {
+  /// Creates an immutable [AuthState] snapshot.
   const AuthState({
     this.user,
     this.tokens,
@@ -32,15 +33,28 @@ class AuthState {
     this.errorDetails,
   });
 
+  /// Currently signed-in user, or `null` when unauthenticated.
   final User? user;
+
+  /// Active JWT token pair, or `null` when unauthenticated.
   final AuthTokens? tokens;
+
+  /// Whether an authentication or session-restore operation is in flight.
   final bool isLoading;
+
+  /// Human-readable error message from the last failed operation.
   final String? error;
+
+  /// Optional field-level validation errors returned by the backend.
   final Map<String, dynamic>? errorDetails;
 
+  /// Whether both a user profile and auth tokens are present.
   bool get isAuthenticated => user != null && tokens != null;
+
+  /// Whether the signed-in user still needs to finish onboarding.
   bool get needsOnboarding => user != null && user!.isOnboarded == false;
 
+  /// Returns a copy of this state with optional field updates or explicit clears.
   AuthState copyWith({
     User? user,
     AuthTokens? tokens,
@@ -62,6 +76,7 @@ class AuthState {
 }
 
 /// Auth notifier using Riverpod 3.x
+// Kept alive across route changes so session state persists for the app lifetime.
 @Riverpod(keepAlive: true)
 class Auth extends _$Auth {
   @override
@@ -71,18 +86,24 @@ class Auth extends _$Auth {
   SecureStorageService get _secureStorage =>
       ref.read(secureStorageServiceProvider);
 
+  /// Marks the current user as onboarded in local state.
   void markOnboarded() {
     final user = state.user;
     if (user == null || user.isOnboarded) return;
     state = state.copyWith(user: user.copyWith(isOnboarded: true));
   }
 
+  /// Updates the cached profile photo URL for the current user.
   void updateProfilePhoto(String photoUrl) {
     final user = state.user;
     if (user == null) return;
     state = state.copyWith(user: user.copyWith(profilePhotoUrl: photoUrl));
   }
 
+  /// Restores a persisted session from secure storage on app startup.
+  ///
+  /// Returns `true` if a valid session was restored, `false` if no valid
+  /// credentials exist, or an error [Result] for transient failures.
   Future<Result<bool>> restoreSession() async {
     state = state.copyWith(isLoading: true, clearError: true);
 
@@ -97,6 +118,7 @@ class Auth extends _$Auth {
             await _setRestoredSession(user, accessToken, refreshToken ?? '');
             return Result.success(true);
           case Error(failure: final failure):
+            // Only fall through to token refresh on auth/token errors; surface network/server errors directly.
             if (!_isAuthenticationFailure(failure)) {
               return _sessionRestoreError(failure);
             }
@@ -183,6 +205,7 @@ class Auth extends _$Auth {
     final parts = token.split('.');
     if (parts.length == 3) {
       try {
+        // Decode JWT payload to extract the 'exp' claim (seconds since epoch).
         final payload = jsonDecode(
           utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
         );
@@ -198,6 +221,7 @@ class Auth extends _$Auth {
     return DateTime.now().add(const Duration(hours: 24));
   }
 
+  /// Authenticates with [phone] (or email) and [password], persisting tokens on success.
   Future<void> login(String phone, String password) async {
     print('🔐 Auth: Login started for $phone');
     state = state.copyWith(isLoading: true, clearError: true);
@@ -223,6 +247,7 @@ class Auth extends _$Auth {
     }
   }
 
+  /// Registers a new user account and persists the returned session tokens.
   Future<void> register(
     String phone,
     String name,
@@ -256,6 +281,7 @@ class Auth extends _$Auth {
     }
   }
 
+  /// Updates the current user's profile fields and syncs local state on success.
   Future<Result<User>> updateProfile({
     String? name,
     String? phone,
@@ -277,12 +303,14 @@ class Auth extends _$Auth {
     return result;
   }
 
+  /// Signs out on the backend (best-effort) and clears all local credentials.
   Future<void> logout() async {
     await _repository.logout();
     await _secureStorage.clearAll();
     state = const AuthState();
   }
 
+  /// Permanently deletes the user's account and clears local credentials on success.
   Future<Result<void>> deleteAccount(String password) async {
     final result = await _repository.deleteAccount(password);
     if (result.isSuccess) {
@@ -292,17 +320,20 @@ class Auth extends _$Auth {
     return result;
   }
 
+  /// Clears any active authentication error from state.
   void clearError() {
     state = state.copyWith(clearError: true);
   }
 }
 
 // Convenience providers
+/// Provides the currently authenticated [User], or `null` if signed out.
 @riverpod
 User? currentUser(Ref ref) {
   return ref.watch(authProvider).user;
 }
 
+/// Provides whether a user session is currently authenticated.
 @riverpod
 bool isAuthenticated(Ref ref) {
   return ref.watch(authProvider).isAuthenticated;

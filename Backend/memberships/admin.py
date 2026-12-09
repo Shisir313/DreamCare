@@ -7,6 +7,8 @@ from memberships.models import Membership, Plan
 
 @admin.register(Plan)
 class PlanAdmin(admin.ModelAdmin):
+    """Admin interface for configuring skincare plans and NPR pricing."""
+
     list_display = [
         "code",
         "name",
@@ -21,11 +23,14 @@ class PlanAdmin(admin.ModelAdmin):
     readonly_fields = ["created_at", "updated_at"]
 
     def price_npr(self, obj):
+        """Format integer paisa price as NPR rupees for admin display."""
         return f"Rs {obj.price_paisa // 100} ({obj.price_paisa} paisa)"
 
 
 @admin.register(Membership)
 class MembershipAdmin(admin.ModelAdmin):
+    """Admin interface for viewing user memberships and live entitlement balances."""
+
     list_display = [
         "id",
         "user_email",
@@ -41,7 +46,9 @@ class MembershipAdmin(admin.ModelAdmin):
     readonly_fields = ["created_at", "updated_at"]
 
     def user_email(self, obj):
+        """Return the member's email for list display."""
         return obj.user.email
 
     def plan_name(self, obj):
+        """Return the associated plan name for list display."""
         return obj.plan.name

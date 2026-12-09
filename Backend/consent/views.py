@@ -23,6 +23,7 @@ from consent.services import (
 class ListPoliciesView(APIView):
     """List active consent policies, noting whether the current user has accepted them."""
 
+    # Allow unauthenticated onboarding screens to fetch policies before login.
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(
@@ -32,6 +33,7 @@ class ListPoliciesView(APIView):
         tags=["Consent"],
     )
     def get(self, request):
+        """Return active consent policies annotated with the caller's acceptance state."""
         policies = get_active_policies()
         serializer = ConsentPolicySerializer(policies, many=True, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -50,6 +52,7 @@ class AcceptConsentView(APIView):
         tags=["Consent"],
     )
     def post(self, request):
+        """Validate and record policy acceptances, then return updated compliance status."""
         serializer = AcceptConsentRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -60,10 +63,12 @@ class AcceptConsentView(APIView):
                 request=request,
             )
         except DjangoValidationError as exc:
+            # Translate Django ValidationError from the service layer into a DRF 400 error response.
             raise ValidationError(
                 exc.message_dict if hasattr(exc, "message_dict") else exc.messages
             ) from exc
 
+        # Recompute remaining mandatory policies in case the client submitted only a partial batch.
         has_consent = check_user_has_current_consent(request.user)
         active_mandatory = ConsentPolicy.objects.filter(is_active=True, is_mandatory=True)
         missing = []
@@ -96,6 +101,7 @@ class ConsentStatusView(APIView):
         tags=["Consent"],
     )
     def get(self, request):
+        """Return the user's consent compliance flag and any unaccepted mandatory policies."""
         has_consent = check_user_has_current_consent(request.user)
         active_mandatory = ConsentPolicy.objects.filter(is_active=True, is_mandatory=True)
         missing = [

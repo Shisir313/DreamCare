@@ -7,7 +7,9 @@ import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../data/repositories/membership_repository.dart';
 import '../../domain/models/membership_data.dart';
 
+/// Screen displaying the user's current membership and selectable membership plans.
 class MembershipPlansScreen extends ConsumerStatefulWidget {
+  /// Creates a [MembershipPlansScreen].
   const MembershipPlansScreen({super.key});
 
   @override
@@ -35,6 +37,7 @@ class _MembershipPlansScreenState extends ConsumerState<MembershipPlansScreen> {
               error: (error, _) => _LoadError(
                 message: error.toString(),
                 onRetry: () {
+                  // Refresh both providers together so current status and plan catalog stay aligned.
                   ref.invalidate(membershipPlansProvider);
                   ref.invalidate(currentMembershipProvider);
                 },
@@ -120,6 +123,7 @@ class _MembershipPlansScreenState extends ConsumerState<MembershipPlansScreen> {
                         : 'Continue to Payment',
                     onPressed: _selectedPlan == null
                         ? null
+                        // Pass the selected plan via route extra so PaymentScreen avoids re-fetching it.
                         : () => context.push(
                             '/membership/payment',
                             extra: _selectedPlan,
@@ -136,6 +140,7 @@ class _MembershipPlansScreenState extends ConsumerState<MembershipPlansScreen> {
   }
 }
 
+/// Summary card displaying the user's current membership tier and remaining quotas.
 class _CurrentMembershipCard extends StatelessWidget {
   const _CurrentMembershipCard({required this.membership});
 
@@ -155,6 +160,7 @@ class _CurrentMembershipCard extends StatelessWidget {
             Text('Current membership', style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.xs),
             Text('${membership.plan.name} · ${membership.status}'),
+            // Free trials grant unlimited appointments rather than a decremented consultation count.
             if (membership.plan.code == 'free_trial')
               const Text('Unlimited appointments and full membership access')
             else
@@ -169,6 +175,7 @@ class _CurrentMembershipCard extends StatelessWidget {
   }
 }
 
+/// Selectable card presenting a membership plan's price, duration, and features.
 class _PlanCard extends StatelessWidget {
   const _PlanCard({
     required this.plan,
@@ -263,6 +270,7 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
+/// Error placeholder with a retry button when plans fail to load.
 class _LoadError extends StatelessWidget {
   const _LoadError({required this.message, required this.onRetry});
 

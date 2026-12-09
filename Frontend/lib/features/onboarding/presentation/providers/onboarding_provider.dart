@@ -10,38 +10,42 @@ import '../../domain/models/skin_profile.dart';
 
 part 'onboarding_provider.g.dart';
 
-/// Onboarding state notifier
+/// Manages multi-step onboarding state across screens.
+///
+/// Kept alive so partial selections survive route transitions between steps.
 @Riverpod(keepAlive: true)
 class Onboarding extends _$Onboarding {
   @override
   OnboardingData build() => const OnboardingData();
 
-  /// Update skin profile
+  /// Stores the user's [SkinProfile] selection from step 1.
   void updateSkinProfile(SkinProfile profile) {
     state = state.copyWith(skinProfile: profile);
   }
 
-  /// Update lifestyle profile
+  /// Stores the user's [LifestyleProfile] selection from step 2.
   void updateLifestyleProfile(LifestyleProfile profile) {
     state = state.copyWith(lifestyleProfile: profile);
   }
 
-  /// Update hydration profile
+  /// Stores the user's [HydrationProfile] selection from step 3.
   void updateHydrationProfile(HydrationProfile profile) {
     state = state.copyWith(hydrationProfile: profile);
   }
 
-  /// Update medical history
+  /// Stores the user's [MedicalHistory] selection from step 4.
   void updateMedicalHistory(MedicalHistory history) {
     state = state.copyWith(medicalHistory: history);
   }
 
-  /// Give privacy consent
+  /// Marks privacy consent as accepted in the in-memory onboarding state.
   void givePrivacyConsent() {
     state = state.copyWith(privacyConsentGiven: true);
   }
 
-  /// Complete onboarding
+  /// Persists all collected onboarding data to the backend and marks local onboarding complete.
+  ///
+  /// Throws a [StateError] if any required prior step is missing.
   Future<void> complete(MedicalHistory medicalHistory) async {
     final skinProfile = state.skinProfile;
     final lifestyleProfile = state.lifestyleProfile;
@@ -53,6 +57,8 @@ class Onboarding extends _$Onboarding {
     }
 
     final api = ref.read(apiClientProvider);
+    // Exclude sentinel 'none' selections; backend expects enum names for conditions
+    // and human-readable labels for allergies.
     await api.patch(
       '/profile/skin/',
       data: {
@@ -103,11 +109,11 @@ class Onboarding extends _$Onboarding {
       timestamp: DateTime.now(),
     );
 
-    // Reset onboarding state
+    // Reset in-memory draft state now that the backend and local flags are saved.
     state = const OnboardingData();
   }
 
-  /// Complete onboarding (simpler version for complete screen)
+  /// Marks onboarding complete locally and clears draft state from the completion screen.
   Future<void> completeOnboarding() async {
     final localStorage = ref.read(localStorageServiceProvider);
     await localStorage.setOnboardingComplete(true);
@@ -115,36 +121,40 @@ class Onboarding extends _$Onboarding {
     state = const OnboardingData();
   }
 
-  /// Reset onboarding (for testing)
+  /// Resets in-memory onboarding draft state (primarily for tests).
   void reset() {
     state = const OnboardingData();
   }
 }
 
-/// Current onboarding step provider
+/// Tracks the active 0-based step index (0..5) for onboarding flows.
 @riverpod
 class OnboardingStep extends _$OnboardingStep {
   @override
   int build() => 0;
 
+  /// Advances to the next step if not already at the final step.
   void nextStep() {
     if (state < 5) {
       state = state + 1;
     }
   }
 
+  /// Returns to the previous step if not already at the first step.
   void previousStep() {
     if (state > 0) {
       state = state - 1;
     }
   }
 
+  /// Jumps directly to [step] when within the valid `0..5` range.
   void goToStep(int step) {
     if (step >= 0 && step <= 5) {
       state = step;
     }
   }
 
+  /// Resets the step index back to `0`.
   void reset() {
     state = 0;
   }

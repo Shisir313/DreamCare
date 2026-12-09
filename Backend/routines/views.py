@@ -40,6 +40,7 @@ class GenerateRoutineView(APIView):
         tags=["Routines"],
     )
     def post(self, request):
+        """Generate and activate a new personalized AM/PM routine for the user."""
         routine = evaluate_rules_for_user(request.user)
         return Response(UserRoutineSerializer(routine).data, status=status.HTTP_201_CREATED)
 
@@ -56,12 +57,14 @@ class CurrentRoutineView(APIView):
         tags=["Routines"],
     )
     def get(self, request):
+        """Return the user's active routine, generating one if none exists yet."""
         routine = (
             UserRoutine.objects.filter(user=request.user, is_active=True)
             .prefetch_related("tasks")
             .first()
         )
         if not routine:
+            # Auto-provision on first access so new users always have an initial routine.
             routine = evaluate_rules_for_user(request.user)
 
         return Response(UserRoutineSerializer(routine).data, status=status.HTTP_200_OK)
@@ -80,6 +83,7 @@ class ToggleTaskView(APIView):
         tags=["Routines"],
     )
     def post(self, request, task_id):
+        """Toggle today's completion state for the given routine task."""
         try:
             today_nepal = get_local_kathmandu_date()
             is_completed, task = toggle_routine_task(
@@ -88,6 +92,7 @@ class ToggleTaskView(APIView):
                 target_date=today_nepal,
             )
         except Exception as exc:
+            # Hide ownership/existence details by returning 404 for missing or foreign task IDs.
             raise Http404("Routine task not found.") from exc
 
         return Response(
@@ -121,6 +126,7 @@ class DailySummaryView(APIView):
         tags=["Routines"],
     )
     def get(self, request):
+        """Return today's aggregated routine and hydration progress in Asia/Kathmandu."""
         summary = get_daily_summary(request.user)
         return Response(summary, status=status.HTTP_200_OK)
 
@@ -137,6 +143,7 @@ class HydrationGoalView(APIView):
         tags=["Hydration"],
     )
     def get(self, request):
+        """Return the user's daily hydration goal, creating the 2000 mL default if absent."""
         goal, _ = HydrationGoal.objects.get_or_create(
             user=request.user,
             defaults={"daily_goal_ml": 2000, "daily_goal_glasses": 8},
@@ -151,6 +158,7 @@ class HydrationGoalView(APIView):
         tags=["Hydration"],
     )
     def put(self, request):
+        """Update the user's daily hydration goal in 250 mL glasses."""
         serializer = SetHydrationGoalRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         glasses = serializer.validated_data["daily_goal_glasses"]
@@ -174,6 +182,7 @@ class CalculateHydrationGoalView(APIView):
         tags=["Hydration"],
     )
     def post(self, request):
+        """Recalculate and persist the hydration goal from body weight (35 mL/kg)."""
         serializer = CalculateHydrationRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -200,6 +209,7 @@ class LogWaterIntakeView(APIView):
         tags=["Hydration"],
     )
     def post(self, request):
+        """Record one or more 250 mL glasses of water intake for today."""
         serializer = LogWaterIntakeRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -222,6 +232,7 @@ class LogWaterIntakeView(APIView):
         tags=["Hydration"],
     )
     def delete(self, request):
+        """Undo one glass from the latest water intake entry logged today."""
         if not undo_last_water_intake(user=request.user):
             return Response(
                 {"detail": "No water intake to undo today."},
@@ -256,6 +267,7 @@ class TodayWaterIntakeView(APIView):
         tags=["Hydration"],
     )
     def get(self, request):
+        """Return today's water intake count, goal, and timestamps in Flutter format."""
         summary = get_daily_summary(request.user)
         hyd = summary["hydration"]
         response_data = {
@@ -280,6 +292,7 @@ class ReminderPreferencesView(APIView):
         tags=["Routines"],
     )
     def get(self, request):
+        """Return the user's AM/PM routine and hydration reminder preferences."""
         pref, _ = ReminderPreference.objects.get_or_create(user=request.user)
         return Response(ReminderPreferenceSerializer(pref).data, status=status.HTTP_200_OK)
 
@@ -291,6 +304,7 @@ class ReminderPreferencesView(APIView):
         tags=["Routines"],
     )
     def put(self, request):
+        """Partially update the user's routine and hydration reminder preferences."""
         pref, _ = ReminderPreference.objects.get_or_create(user=request.user)
         serializer = ReminderPreferenceSerializer(pref, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)

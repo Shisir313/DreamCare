@@ -37,6 +37,7 @@ class CreateOrderView(APIView):
         tags=["Payments"],
     )
     def post(self, request):
+        """Create a pending payment order for a membership or standalone fee."""
         serializer = CreateOrderRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -44,9 +45,11 @@ class CreateOrderView(APIView):
         membership_id = serializer.validated_data.get("membership_id")
         if membership_id:
             try:
+                # Scope lookup to request.user to prevent IDOR on another user's membership
                 membership = Membership.objects.get(id=membership_id, user=request.user)
             except Membership.DoesNotExist as exc:
                 raise ValidationError({"membership_id": ["Membership not found."]}) from exc
+            # Derive price from the authoritative plan record rather than trusting client input
             amount_paisa = membership.plan.price_paisa
         else:
             amount_paisa = serializer.validated_data.get("amount_paisa")
@@ -88,10 +91,12 @@ class InitiateCheckoutView(APIView):
         tags=["Payments"],
     )
     def post(self, request):
+        """Initialize a gateway checkout session for an authenticated user's order."""
         serializer = InitiateCheckoutRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         try:
+            # Ensure users can only initiate checkout for their own orders
             order = PaymentOrder.objects.get(
                 id=serializer.validated_data["order_id"], user=request.user
             )
@@ -125,6 +130,7 @@ class VerifyPaymentView(APIView):
         tags=["Payments"],
     )
     def post(self, request):
+        """Verify a payment attempt via server-to-server gateway status lookup."""
         serializer = VerifyPaymentRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -162,6 +168,7 @@ class VerifyPaymentView(APIView):
 class GatewayWebhookView(APIView):
     """Replay-safe webhook handler for gateway asynchronous notifications."""
 
+    # Gateways call webhooks without user JWTs; authenticity is enforced by S2S status lookup
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(
@@ -186,6 +193,8 @@ class GatewayWebhookView(APIView):
         tags=["Payments"],
     )
     def post(self, request, gateway):
+        """Process asynchronous gateway webhook/IPN by querying gateway status S2S."""
+        # Support eSewa (transaction_uuid) and Khalti (pidx in body or redirect query params)
         reference = (
             request.data.get("transaction_uuid")
             or request.data.get("pidx")
@@ -221,6 +230,7 @@ class OrderDetailView(APIView):
         tags=["Payments"],
     )
     def get(self, request, order_id):
+        """Return serialized details for an order owned by the authenticated user."""
         try:
             order = PaymentOrder.objects.get(id=order_id, user=request.user)
         except PaymentOrder.DoesNotExist as exc:

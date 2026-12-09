@@ -15,6 +15,7 @@ from notifications.services import (
 
 @pytest.fixture
 def test_user(db):
+    """Create a patient user fixture for notification integration tests."""
     return User.objects.create_user(
         email="test_notify_user@dermacare.np",
         password="ValidPassword123!",
@@ -25,6 +26,7 @@ def test_user(db):
 
 @pytest.mark.django_db
 def test_send_and_list_notifications(test_user):
+    """Verify notifications are persisted, listed newest-first, and expose unread flags."""
     send_notification(
         user=test_user,
         title="Appointment Confirmed",
@@ -45,13 +47,16 @@ def test_send_and_list_notifications(test_user):
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 2
+    # Default newest-first ordering places the second notification at index 0.
     assert data[0]["title"] == "Drink Water"
+    # Verify both client-facing read/unread fields stay inverse and consistent.
     assert data[0]["unread"] is True
     assert data[0]["isRead"] is False
 
 
 @pytest.mark.django_db
 def test_mark_individual_notification_as_read(test_user):
+    """Verify marking a single notification as read updates both response and database."""
     notif = send_notification(
         user=test_user,
         title="Prescription Ready",
@@ -73,6 +78,7 @@ def test_mark_individual_notification_as_read(test_user):
 
 @pytest.mark.django_db
 def test_mark_all_notifications_as_read(test_user):
+    """Verify bulk mark-all-read clears all unread notifications for the user."""
     for i in range(3):
         send_notification(
             user=test_user,
@@ -93,6 +99,7 @@ def test_mark_all_notifications_as_read(test_user):
 
 @pytest.mark.django_db
 def test_register_device_token_idempotent(test_user):
+    """Verify registering the same FCM token twice upserts without creating duplicates."""
     client = APIClient()
     client.force_authenticate(user=test_user)
 
@@ -113,6 +120,7 @@ def test_register_device_token_idempotent(test_user):
 
 @pytest.mark.django_db
 def test_push_service_dispatches_to_registered_devices(test_user):
+    """Verify send_notification dispatches push payloads to the user's registered devices."""
     register_device_token(
         user=test_user,
         fcm_token="fcm_token_device_1",
@@ -120,6 +128,7 @@ def test_push_service_dispatches_to_registered_devices(test_user):
     )
 
     push_service = get_push_service()
+    # Only assert in-memory dispatch history when running with the mock push backend.
     if isinstance(push_service, MockFCMPushService):
         initial_count = len(push_service.dispatched_messages)
 

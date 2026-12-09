@@ -20,6 +20,7 @@ class TertiaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Disable interaction while loading to prevent duplicate submissions.
     return icon != null
         ? TextButton.icon(
             onPressed: isLoading ? null : onPressed,

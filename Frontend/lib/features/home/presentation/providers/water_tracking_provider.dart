@@ -9,10 +9,12 @@ import '../../domain/models/water_tracking.dart';
 
 part 'water_tracking_provider.g.dart';
 
+/// Provides the local [NotificationService] instance for hydration reminders.
 final notificationServiceProvider = Provider<NotificationService>(
   (ref) => NotificationService(),
 );
 
+/// Manages daily water intake state, server sync, and hydration reminder scheduling.
 @Riverpod(keepAlive: true)
 class WaterTrackingNotifier extends _$WaterTrackingNotifier {
   late ApiClient _api;
@@ -22,6 +24,7 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
 
   @override
   Future<WaterTracking> build() async {
+    // Re-initialize tracking whenever the authenticated user changes.
     final userId = ref.watch(
       authProvider.select((authState) => authState.user?.id),
     );
@@ -41,13 +44,16 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
     );
     _remindersEnabled =
         reminderResponse.data?['water_reminders_enabled'] as bool? ?? false;
+    // Sync local scheduled notifications with the server-stored reminder preference.
     if (_remindersEnabled) {
       await _notificationService.scheduleWaterReminders();
     }
     return tracking;
   }
 
+  /// Logs one additional glass of water and triggers completion/goal notifications.
   Future<void> addGlass() async {
+    // Serialize mutations so rapid taps don't race against the server count.
     final updated = await _runSerialized<WaterTracking?>(() async {
       final current = await future;
       if (current.glassesCompleted >= current.dailyGoal) return null;
@@ -77,6 +83,7 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
     }
   }
 
+  /// Removes the most recently logged glass of water for today.
   Future<void> undoLastGlass() async {
     await _runSerialized<WaterTracking?>(() async {
       final current = await future;
@@ -89,8 +96,10 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
     });
   }
 
+  /// Chains async state mutations sequentially so concurrent taps execute in order.
   Future<T> _runSerialized<T>(Future<T> Function() operation) {
     final result = _operationQueue.then((_) => operation());
+    // Swallow errors on the queue tail so one failed request doesn't stall future operations.
     _operationQueue = result.then<void>(
       (_) {},
       onError: (Object error, StackTrace stackTrace) {},
@@ -107,6 +116,7 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
     return WaterTracking.fromJson(data);
   }
 
+  /// Enables periodic water reminders locally and persists the setting on the server.
   Future<void> enableReminders() async {
     await _notificationService.scheduleWaterReminders();
     try {
@@ -116,11 +126,13 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
       );
       _remindersEnabled = true;
     } catch (_) {
+      // Roll back local scheduled reminders if persisting the preference fails.
       await _notificationService.cancelAllReminders();
       rethrow;
     }
   }
 
+  /// Disables water reminders on the server and cancels local scheduled notifications.
   Future<void> disableReminders() async {
     await _api.put<Map<String, dynamic>>(
       '/routines/reminders/',
@@ -130,6 +142,7 @@ class WaterTrackingNotifier extends _$WaterTrackingNotifier {
     await _notificationService.cancelAllReminders();
   }
 
+  /// Whether periodic water reminders are currently enabled.
   bool get remindersEnabled {
     return _remindersEnabled;
   }

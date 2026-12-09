@@ -22,11 +22,13 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Provide an unauthenticated DRF APIClient instance."""
     return APIClient()
 
 
 @pytest.fixture
 def consented_user(db):
+    """Create a test user who has accepted all mandatory consent policies."""
     user = User.objects.create_user(
         email="sujana@example.com",
         password="Password123!",
@@ -50,6 +52,7 @@ def consented_user(db):
 
 @pytest.fixture
 def unconsented_user(db):
+    """Create a test user who has not accepted any consent policies."""
     initialize_default_policies()
     return User.objects.create_user(
         email="unconsented@example.com",
@@ -60,6 +63,7 @@ def unconsented_user(db):
 
 @pytest.mark.django_db
 def test_skin_profile_creation_and_update(api_client, consented_user):
+    """Verify lazy skin profile creation on GET and persistence of PATCH updates."""
     api_client.force_authenticate(user=consented_user)
     url = reverse("api_v1:profiles:skin_profile")
 
@@ -101,6 +105,7 @@ def test_skin_profile_creation_and_update(api_client, consented_user):
 
 @pytest.mark.django_db
 def test_lifestyle_profile_and_server_side_bmi(api_client, consented_user):
+    """Verify lifestyle updates recompute BMI and WHO category server-side."""
     api_client.force_authenticate(user=consented_user)
     url = reverse("api_v1:profiles:lifestyle_profile")
 
@@ -131,10 +136,12 @@ def test_lifestyle_profile_and_server_side_bmi(api_client, consented_user):
 
 @pytest.mark.django_db
 def test_profiles_are_available_without_consent(api_client, unconsented_user):
+    """Verify profile endpoints remain accessible before mandatory consent is granted."""
     api_client.force_authenticate(user=unconsented_user)
     skin_url = reverse("api_v1:profiles:skin_profile")
     lifestyle_url = reverse("api_v1:profiles:lifestyle_profile")
 
+    # Users must be able to access profiles during onboarding prior to consent gating.
     resp1 = api_client.get(skin_url)
     assert resp1.status_code == status.HTTP_200_OK
 

@@ -8,6 +8,7 @@ import '../providers/auth_provider_simple.dart';
 
 /// Login screen for user authentication
 class LoginScreen extends ConsumerStatefulWidget {
+  /// Creates a [LoginScreen].
   const LoginScreen({super.key});
 
   @override
@@ -45,6 +46,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final authState = ref.read(authProvider);
       if (authState.error != null) {
         final errorMessage = _loginErrorMessage(authState);
+        // Surface invalid-credential errors inline on the form fields in addition to the snackbar.
         if (errorMessage.toLowerCase().contains('invalid credentials')) {
           setState(() => _credentialError = errorMessage);
           _formKey.currentState?.validate();
@@ -57,6 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
         ref.read(authProvider.notifier).clearError();
       } else if (authState.isAuthenticated) {
+        // Route doctors and patients to their respective home dashboards.
         context.go(
           authState.user?.isDoctor == true ? '/doctor/dashboard' : '/home',
         );
@@ -84,6 +87,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (text.isEmpty) continue;
 
         final field = entry.key.replaceAll('_', ' ');
+        // Omit field prefix for generic DRF keys like 'non_field_errors' or 'detail'.
         final label =
             field.isEmpty || field == 'non field errors' || field == 'detail'
             ? ''
@@ -123,6 +127,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             return SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              // Min-height + IntrinsicHeight keeps Spacers vertically centered when idle
+              // while still allowing scrolling when the soft keyboard shrinks the viewport.
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: IntrinsicHeight(

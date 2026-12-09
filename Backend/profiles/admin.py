@@ -7,6 +7,8 @@ from profiles.models import LifestyleProfile, SkinProfile
 
 @admin.register(SkinProfile)
 class SkinProfileAdmin(admin.ModelAdmin):
+    """Admin view for managing user clinical skin profiles."""
+
     list_display = [
         "user_email",
         "skin_type",
@@ -20,11 +22,14 @@ class SkinProfileAdmin(admin.ModelAdmin):
     readonly_fields = ["created_at", "updated_at"]
 
     def user_email(self, obj):
+        """Return the associated user's email address for list display."""
         return obj.user.email
 
 
 @admin.register(LifestyleProfile)
 class LifestyleProfileAdmin(admin.ModelAdmin):
+    """Admin view for managing user lifestyle profiles and computed BMI."""
+
     list_display = [
         "user_email",
         "height_cm",
@@ -35,7 +40,9 @@ class LifestyleProfileAdmin(admin.ModelAdmin):
         "created_at",
     ]
     search_fields = ["user__email", "user__name"]
+    # BMI is derived server-side from height_cm and weight_kg.
     readonly_fields = ["created_at", "updated_at", "bmi"]
 
     def user_email(self, obj):
+        """Return the associated user's email address for list display."""
         return obj.user.email

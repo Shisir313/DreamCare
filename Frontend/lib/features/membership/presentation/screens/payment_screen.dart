@@ -7,9 +7,12 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../data/repositories/membership_repository.dart';
 import '../../domain/models/membership_data.dart';
 
+/// Screen that initiates Khalti checkout and verifies payment for a [MembershipPlan].
 class PaymentScreen extends ConsumerStatefulWidget {
+  /// Creates a [PaymentScreen] for the selected [plan].
   const PaymentScreen({required this.plan, super.key});
 
+  /// Membership plan being purchased.
   final MembershipPlan plan;
 
   @override
@@ -22,6 +25,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   String? _paymentUrl;
   String? _error;
 
+  // Selects the plan, creates a payment order, and launches external Khalti checkout.
   Future<void> _startCheckout() async {
     setState(() {
       _isProcessing = true;
@@ -37,9 +41,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         throw const FormatException('The payment URL is invalid.');
       }
 
+      // Store the attempt reference before launching externally so the user can verify upon return.
       setState(() => _attemptReference = checkout.attemptReference);
       final launched = await launchUrl(
         paymentUri,
+        // Use externalApplication so Khalti handles wallet/app redirects outside the Flutter WebView.
         mode: LaunchMode.externalApplication,
       );
       if (!launched) {
@@ -56,6 +62,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
+  // Allows the user to reopen the Khalti page if they dismissed the external browser early.
   Future<void> _reopenCheckout() async {
     final url = _paymentUrl;
     if (url == null) return;
@@ -68,6 +75,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
+  // Verifies the Khalti attempt and confirms the membership became active before navigating.
   Future<void> _verifyPayment() async {
     final reference = _attemptReference;
     if (reference == null) return;
@@ -82,6 +90,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         throw StateError('The payment has not been verified yet.');
       }
 
+      // Re-fetch membership from the server to ensure activation and validity dates are persisted.
       final membership = await repository.getCurrentMembership();
       if (membership == null || !membership.isCurrentlyActive) {
         throw StateError(
@@ -97,6 +106,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final attempt = Map<String, dynamic>.from(attemptData);
 
       if (!mounted) return;
+      // Replace the checkout route so pressing back cannot re-submit or revisit payment.
       context.go(
         '/membership/success',
         extra: MembershipPurchaseConfirmation(

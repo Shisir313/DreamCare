@@ -1,4 +1,6 @@
+/// Represents a purchasable DermaCare membership tier and its included quotas.
 class MembershipPlan {
+  /// Creates a [MembershipPlan] instance.
   const MembershipPlan({
     required this.id,
     required this.code,
@@ -23,8 +25,10 @@ class MembershipPlan {
   final int checkInsIncluded;
   final List<String> features;
 
+  /// Converts [pricePaisa] into Nepalese Rupees (100 paisa = 1 NPR).
   double get priceNpr => pricePaisa / 100;
 
+  /// Formats the plan price with currency, omitting decimals for whole numbers.
   String get priceDisplay {
     final price = priceNpr == priceNpr.roundToDouble()
         ? priceNpr.toStringAsFixed(0)
@@ -32,6 +36,7 @@ class MembershipPlan {
     return '${currency.isEmpty ? 'NPR' : currency} $price';
   }
 
+  /// Parses a [MembershipPlan] from a backend JSON map.
   factory MembershipPlan.fromJson(Map<String, dynamic> json) {
     final rawFeatures = json['features'];
 
@@ -52,7 +57,9 @@ class MembershipPlan {
   }
 }
 
+/// Represents a user's assigned or active membership subscription state.
 class MembershipRecord {
+  /// Creates a [MembershipRecord] instance.
   const MembershipRecord({
     required this.id,
     required this.plan,
@@ -75,8 +82,10 @@ class MembershipRecord {
   final DateTime? startDate;
   final DateTime? endDate;
 
+  /// Parses a [MembershipRecord] from a backend JSON map.
   factory MembershipRecord.fromJson(Map<String, dynamic> json) {
     final planData = json['plan'];
+    // A membership record is invalid without nested plan metadata for display and quota checks.
     if (planData is! Map) {
       throw const FormatException('Membership response has no plan.');
     }
@@ -94,7 +103,9 @@ class MembershipRecord {
   }
 }
 
+/// Checkout URL and reference returned when initiating a Khalti payment session.
 class PaymentCheckout {
+  /// Creates a [PaymentCheckout] instance.
   const PaymentCheckout({
     required this.paymentUrl,
     required this.attemptReference,
@@ -104,7 +115,9 @@ class PaymentCheckout {
   final String attemptReference;
 }
 
+/// Verified payment and activated membership details passed to the success screen.
 class MembershipPurchaseConfirmation {
+  /// Creates a [MembershipPurchaseConfirmation] instance.
   const MembershipPurchaseConfirmation({
     required this.membership,
     required this.amountPaisa,
@@ -118,6 +131,7 @@ class MembershipPurchaseConfirmation {
   final String attemptReference;
 }
 
+// Safely coerces numeric or string-encoded integer fields from JSON payloads.
 int _integer(Object? value) {
   if (value is num) return value.toInt();
   return int.tryParse(value?.toString() ?? '') ?? 0;

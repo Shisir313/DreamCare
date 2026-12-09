@@ -22,13 +22,16 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated DRF APIClient instance."""
     return APIClient()
 
 
 @pytest.fixture
 def user_a(db):
+    """Create primary test patient with mandatory consent records satisfied."""
     user = User.objects.create_user(email="sujana@example.com", password="Password123!")
     initialize_default_policies()
+    # Satisfy consent middleware/gates so photo API endpoints are accessible.
     for p in ConsentPolicy.objects.filter(is_mandatory=True):
         ConsentRecord.objects.create(
             user=user,
@@ -42,6 +45,7 @@ def user_a(db):
 
 @pytest.fixture
 def user_b(db):
+    """Create a second patient to verify cross-patient photo access denial."""
     user = User.objects.create_user(email="triyog@example.com", password="Password123!")
     for p in ConsentPolicy.objects.filter(is_mandatory=True):
         ConsentRecord.objects.create(
@@ -74,6 +78,7 @@ def create_sample_image(with_exif=True):
 
 @pytest.mark.django_db
 def test_face_photo_upload_and_exif_stripping(api_client, user_a):
+    """Verify uploaded photos are stored cleanly with all EXIF metadata stripped."""
     api_client.force_authenticate(user=user_a)
     upload_url = reverse("api_v1:photos:photo_upload")
 
@@ -107,6 +112,7 @@ def test_face_photo_upload_and_exif_stripping(api_client, user_a):
 
 @pytest.mark.django_db
 def test_invalid_file_rejected(api_client, user_a):
+    """Verify non-image uploads are rejected with HTTP 400."""
     api_client.force_authenticate(user=user_a)
     upload_url = reverse("api_v1:photos:photo_upload")
 
@@ -125,6 +131,7 @@ def test_invalid_file_rejected(api_client, user_a):
 
 @pytest.mark.django_db
 def test_signed_url_streaming_and_access_audit(api_client, user_a, user_b):
+    """Verify signed URL generation, audit logging, streaming headers, and owner-only access."""
     api_client.force_authenticate(user=user_a)
     upload_url = reverse("api_v1:photos:photo_upload")
 
@@ -164,6 +171,7 @@ def test_signed_url_streaming_and_access_audit(api_client, user_a, user_b):
 
 
 def test_cloudinary_storage_uses_authenticated_assets(settings, monkeypatch):
+    """Verify PrivatePhotoStorage uploads authenticated Cloudinary assets while keeping local reads."""
     settings.CLOUDINARY_URL = "cloudinary://api-key:api-secret@example-cloud"
     monkeypatch.setenv("CLOUDINARY_URL", settings.CLOUDINARY_URL)
     storage = PrivatePhotoStorage()
@@ -205,6 +213,7 @@ def test_cloudinary_storage_uses_authenticated_assets(settings, monkeypatch):
     urlopen.assert_called_once_with("https://signed-cloudinary-url", timeout=30)
     assert image_file.read() == b"private photo bytes"
 
+    # Direct public URLs must be blocked to enforce audited signed-URL streaming.
     with pytest.raises(NotImplementedError):
         storage.url(name)
 

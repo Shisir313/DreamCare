@@ -8,6 +8,8 @@ from core.models import CoreBaseModel, TimeStampedModel
 
 
 class TaskPeriod(models.TextChoices):
+    """Time-of-day buckets for skincare routine tasks."""
+
     MORNING = "morning", "Morning (AM)"
     EVENING = "evening", "Evening (PM)"
 
@@ -133,6 +135,7 @@ class RoutineTaskLog(TimeStampedModel):
 
     class Meta:
         db_table = "routines_routine_task_log"
+        # Enforce idempotent daily completion: one log per task per Kathmandu calendar day.
         unique_together = ("task", "log_date")
         ordering = ["-log_date"]
 

@@ -21,6 +21,8 @@ class AppointmentConfirmationScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
+        // LayoutBuilder + IntrinsicHeight keeps actions pinned to the bottom on tall
+        // screens while allowing the summary to scroll on smaller viewports.
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(

@@ -7,23 +7,28 @@ class UserManager(BaseUserManager):
     """Custom manager for accounts.User using email as the unique identifier."""
 
     def create_user(self, email, password=None, **extra_fields):
+        """Create and persist a standard user with a normalized email."""
         if not email:
             raise ValueError("The Email field must be set.")
 
         email = self.normalize_email(email)
+        # Default new accounts to patient unless a privileged caller overrides role.
         extra_fields.setdefault("role", "patient")
         extra_fields.setdefault("is_active", True)
         user = self.model(email=email, **extra_fields)
         if password:
             user.set_password(password)
         else:
+            # Prevent password-based login when an account is provisioned without a password.
             user.set_unusable_password()
         user.save(using=self._db)
         return user
 
     def create_superuser(self, email, password=None, **extra_fields):
+        """Create and persist a Django superuser with admin role privileges."""
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
+        # Keep custom RBAC role aligned with Django superuser status.
         extra_fields.setdefault("role", "admin")
 
         if extra_fields.get("is_staff") is not True:

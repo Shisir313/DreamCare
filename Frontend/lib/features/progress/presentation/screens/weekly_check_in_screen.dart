@@ -7,7 +7,10 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../data/repositories/progress_repository.dart';
 
+/// Guides the user through capturing and uploading three angle photos
+/// (front, left, right) and an optional note for a weekly skin check-in.
 class WeeklyCheckInScreen extends ConsumerStatefulWidget {
+  /// Creates a [WeeklyCheckInScreen].
   const WeeklyCheckInScreen({super.key});
 
   @override

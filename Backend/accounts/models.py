@@ -13,6 +13,8 @@ from core.models import CoreBaseModel
 
 
 class UserRole(models.TextChoices):
+    """Supported authorization roles for DermaCare accounts."""
+
     PATIENT = "patient", "Patient"
     DERMATOLOGIST = "dermatologist", "Dermatologist"
     ADMIN = "admin", "Admin"
@@ -98,24 +100,31 @@ class User(AbstractBaseUser, PermissionsMixin):
         ordering = ["-date_joined"]
 
     def __str__(self):
+        """Return a readable identifier combining email and role."""
         return f"{self.email} ({self.role})"
 
     def get_full_name(self) -> str:
+        """Return the user's full name, falling back to the email prefix."""
         return self.name or self.email.split("@")[0].title()
 
     def get_short_name(self) -> str:
+        """Return the user's first name, falling back to the email prefix."""
         return self.name.split()[0] if self.name else self.email.split("@")[0]
 
     @property
     def is_patient(self) -> bool:
+        """Return whether the user holds the patient role."""
         return self.role == UserRole.PATIENT
 
     @property
     def is_dermatologist(self) -> bool:
+        """Return whether the user holds the dermatologist role."""
         return self.role == UserRole.DERMATOLOGIST
 
     @property
     def is_admin_user(self) -> bool:
+        """Return whether the user has admin privileges via role or superuser flag."""
+        # Treat Django superusers as admins even if their role field was not updated.
         return self.role == UserRole.ADMIN or self.is_superuser
 
 
@@ -132,12 +141,14 @@ class EmailVerificationToken(CoreBaseModel):
 
     @classmethod
     def generate(cls, user, expires_in_hours=24):
+        """Create a new single-use email verification token for the given user."""
         token_str = secrets.token_urlsafe(32)
         expires_at = timezone.now() + timedelta(hours=expires_in_hours)
         return cls.objects.create(user=user, token=token_str, expires_at=expires_at)
 
     @property
     def is_valid(self) -> bool:
+        """Return True if the token has not been redeemed or expired."""
         return not self.is_used and timezone.now() < self.expires_at
 
 
@@ -157,11 +168,14 @@ class PasswordResetToken(CoreBaseModel):
 
     @classmethod
     def generate(cls, user, expires_in_minutes=15):
+        """Create a short-lived reset record with both a URL token and a 6-digit code."""
         token_str = secrets.token_urlsafe(32)
+        # Offset into [100000, 999999] so the OTP is always zero-free at the leading digit and 6 digits long.
         code_str = f"{secrets.randbelow(900000) + 100000}"
         expires_at = timezone.now() + timedelta(minutes=expires_in_minutes)
         return cls.objects.create(user=user, token=token_str, code=code_str, expires_at=expires_at)
 
     @property
     def is_valid(self) -> bool:
+        """Return True if the reset token/code is unused and within its expiry window."""
         return not self.is_used and timezone.now() < self.expires_at

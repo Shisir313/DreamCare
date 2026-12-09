@@ -36,6 +36,7 @@ class PhotoUploadView(APIView):
         tags=["Photos"],
     )
     def post(self, request):
+        """Validate, strip EXIF, store a face photo, and return its signed URL."""
         serializer = FacePhotoUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -68,6 +69,7 @@ class PhotoListView(APIView):
         tags=["Photos"],
     )
     def get(self, request):
+        """Return all active face photos belonging to the authenticated patient."""
         photos = FacePhoto.objects.filter(user=request.user, is_active=True)
         serializer = FacePhotoResponseSerializer(photos, many=True, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -85,6 +87,7 @@ class PhotoSignedUrlView(APIView):
         tags=["Photos"],
     )
     def get(self, request, photo_id):
+        """Verify access permissions and issue a fresh 15-minute signed URL."""
         try:
             photo = FacePhoto.objects.get(id=photo_id, is_active=True)
         except FacePhoto.DoesNotExist as exc:
@@ -116,6 +119,8 @@ class PhotoSignedUrlView(APIView):
 class PrivatePhotoStreamView(APIView):
     """Serve private photo binary given valid signed token."""
 
+    # Token-based access allows image clients to load without auth headers; security
+    # is enforced by the HMAC-signed, expiring token verified in get().
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(
@@ -125,6 +130,7 @@ class PrivatePhotoStreamView(APIView):
         tags=["Photos"],
     )
     def get(self, request, token):
+        """Validate the signed token and stream the image with strict no-cache headers."""
         try:
             photo = verify_signed_photo_token(token)
         except DjangoValidationError as exc:
@@ -133,6 +139,7 @@ class PrivatePhotoStreamView(APIView):
             ) from exc
 
         response = FileResponse(photo.image_file.open("rb"), content_type=photo.content_type)
+        # Prevent shared proxies or browsers from caching private clinical images.
         response["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
         response["Pragma"] = "no-cache"
         response["Expires"] = "0"

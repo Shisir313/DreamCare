@@ -52,6 +52,7 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
   }
 
   void _onRouteChanged() {
+    // Guard against transient router configurations while route transitions settle.
     try {
       final uri = widget.router?.routerDelegate.currentConfiguration.uri.toString() ?? '';
       if (uri.isNotEmpty && uri != _lastRoute) {
@@ -66,6 +67,7 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
     if (_assistant.isSpeakingNotifier.value) {
       setState(() => _mascotState = DermiState.talking);
     } else if (_mascotState == DermiState.talking) {
+      // Hold a brief happy expression after TTS finishes before returning to idle.
       setState(() => _mascotState = DermiState.happy);
       Future.delayed(const Duration(milliseconds: 1200), () {
         if (mounted && _mascotState == DermiState.happy) {
@@ -80,6 +82,7 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
     super.didChangeDependencies();
 
     final size = MediaQuery.of(context).size;
+    // Anchor default floating position to bottom-right once valid layout bounds exist.
     if (!_isInitializedPosition && size.width > 0) {
       _x = size.width - 76;
       _y = size.height * 0.65;
@@ -162,6 +165,7 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
 
         return StatefulBuilder(
           builder: (context, setModalState) {
+            // Pad by keyboard inset so the text input stays visible above the soft keyboard.
             return Padding(
               padding: EdgeInsets.only(
                 bottom: MediaQuery.of(bottomSheetContext).viewInsets.bottom,
@@ -472,6 +476,7 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
                 });
               },
               onPanEnd: (details) {
+                // Snap mascot to the nearest horizontal screen edge after dragging.
                 final middle = screenSize.width / 2;
                 setState(() {
                   _x = _x < middle ? 16.0 : (screenSize.width - 68.0);
@@ -484,7 +489,7 @@ class _DermiCompanionOverlayState extends State<DermiCompanionOverlay>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Speech Bubble when mascot is on right side
+                    // Position speech bubble on the inward side of the mascot to avoid clipping.
                     if (_currentSpeechText != null && _x > screenSize.width / 2)
                       _buildFloatingSpeechBubble(_currentSpeechText!),
 

@@ -5,7 +5,9 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../data/repositories/progress_repository.dart';
 import '../../domain/models/weekly_skin_check_in.dart';
 
+/// Displays the user's submitted weekly treatment check-ins and dermatologist feedback.
 class SkinLogsScreen extends ConsumerStatefulWidget {
+  /// Creates a [SkinLogsScreen].
   const SkinLogsScreen({super.key});
 
   @override
@@ -59,6 +61,8 @@ class _SkinLogsScreenState extends ConsumerState<SkinLogsScreen> {
           : ListView(
               padding: const EdgeInsets.all(AppSpacing.md),
               children: [
+                // Daily skin-journal entries are not supported by the backend yet;
+                // inform the user that only weekly check-ins are shown here.
                 Card(
                   color: colorScheme.secondaryContainer,
                   child: Padding(

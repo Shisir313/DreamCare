@@ -15,6 +15,7 @@ def get_client_ip(request) -> str:
     """Extract client IP handling reverse proxy headers."""
     x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
     if x_forwarded_for:
+        # Take the leftmost IP because proxies append addresses in transit order.
         return x_forwarded_for.split(",")[0].strip()
     return request.META.get("REMOTE_ADDR", "127.0.0.1")
 
@@ -29,9 +30,11 @@ def check_user_has_current_consent(user) -> bool:
     if not user.is_authenticated:
         return False
 
+    # Staff and superusers bypass patient consent gates to avoid blocking admin workflows.
     if user.is_staff or user.is_superuser:
         return True
 
+    # Require exact version matches so policy updates prompt users to re-consent.
     mandatory_policies = ConsentPolicy.objects.filter(is_active=True, is_mandatory=True)
     for policy in mandatory_policies:
         accepted = ConsentRecord.objects.filter(
@@ -56,6 +59,7 @@ def record_user_consents(*, user, consents: list[dict], request) -> list[Consent
 
     ip_hash = ConsentRecord.hash_value(client_ip)
     ua_hash = ConsentRecord.hash_value(user_agent)
+    # Capture a single timestamp so all policies in a batch share the exact acceptance time.
     now = timezone.now()
 
     records = []
@@ -75,7 +79,7 @@ def record_user_consents(*, user, consents: list[dict], request) -> list[Consent
                 {"consent": [f"Policy '{ptype}' version '{pversion}' is not an active policy."]}
             )
 
-        # Check if already accepted to avoid duplicate records
+        # Check if already accepted to avoid duplicate records and preserve original audit metadata
         record, created = ConsentRecord.objects.get_or_create(
             user=user,
             policy_type=ptype,
@@ -135,6 +139,7 @@ def initialize_default_policies():
         },
     ]
 
+    # Use get_or_create so repeated runs do not overwrite modified or deactivated policies.
     for p in defaults:
         ConsentPolicy.objects.get_or_create(
             policy_type=p["policy_type"],

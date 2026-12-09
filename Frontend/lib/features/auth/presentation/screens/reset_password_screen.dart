@@ -10,9 +10,12 @@ import '../../../../core/widgets/inputs/dermacare_text_field.dart';
 import '../../../../core/widgets/inputs/password_field.dart';
 import '../providers/auth_provider_simple.dart';
 
+/// Screen for confirming a password reset using a 6-digit SMS code.
 class ResetPasswordScreen extends ConsumerStatefulWidget {
+  /// Creates a [ResetPasswordScreen] for the given [phone] number.
   const ResetPasswordScreen({super.key, this.phone});
 
+  /// Phone number passed from [ForgotPasswordScreen] via route extra.
   final String? phone;
 
   @override
@@ -37,6 +40,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   Future<void> _resetPassword() async {
     if (!_formKey.currentState!.validate()) return;
+    // Redirect back if the user navigated here directly without a phone extra.
     if (widget.phone == null || widget.phone!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Phone number is missing. Start again.')),

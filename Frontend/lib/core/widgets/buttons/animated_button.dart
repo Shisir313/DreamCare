@@ -60,6 +60,7 @@ class _AnimatedButtonState extends State<AnimatedButton>
   }
 
   void _handleTapDown(TapDownDetails details) {
+    // Skip press animation and haptics when the button is disabled.
     if (widget.onPressed != null) {
       _controller.forward();
       if (widget.enableHaptic) {
@@ -175,6 +176,7 @@ class _AnimatedOutlinedButtonState extends State<AnimatedOutlinedButton>
   }
 
   void _handleTapDown(TapDownDetails details) {
+    // Skip press animation and haptics when the button is disabled.
     if (widget.onPressed != null) {
       _controller.forward();
       if (widget.enableHaptic) {
@@ -271,6 +273,7 @@ class _AnimatedIconButtonState extends State<AnimatedIconButton>
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.9).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
+    // Subtle 0.1-turn tilt paired with scale-down for tactile icon feedback.
     _rotationAnimation = Tween<double>(begin: 0.0, end: 0.1).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
@@ -283,6 +286,7 @@ class _AnimatedIconButtonState extends State<AnimatedIconButton>
   }
 
   void _handleTapDown(TapDownDetails details) {
+    // Skip press animation and haptics when the button is disabled.
     if (widget.onPressed != null) {
       _controller.forward();
       if (widget.enableHaptic) {

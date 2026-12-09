@@ -5,6 +5,7 @@ from pathlib import Path
 
 import environ
 
+# Resolve Backend/ root (3 levels up from config/settings/base.py).
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 env = environ.Env(
@@ -47,6 +48,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Keep CorsMiddleware first so CORS headers are added even on short-circuited responses.
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -112,6 +114,7 @@ CLOUDINARY_URL = env("CLOUDINARY_URL", default="")
 
 STORAGES = {
     "default": {
+        # Route uploads through PrivatePhotoStorage (authenticated Cloudinary in prod, local disk otherwise).
         "BACKEND": "media_vault.storage.PrivatePhotoStorage",
     },
     "staticfiles": {
@@ -126,6 +129,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
+    # Require authentication globally by default; public endpoints must opt out explicitly.
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardResultsSetPagination",
     "PAGE_SIZE": 20,
@@ -138,6 +142,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100/day",
         "user": "1000/day",
+        # Stricter rate limit applied via ScopedRateThrottle on auth/OTP endpoints.
         "auth": "10/minute",
     },
 }
@@ -146,6 +151,7 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    # Rotate and blacklist refresh tokens to prevent replay after token refresh or logout.
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": True,
@@ -165,6 +171,7 @@ SPECTACULAR_SETTINGS = {
         "and dermatology consultation platform for Nepal."
     ),
     "VERSION": "1.0.0",
+    # Keep the raw OpenAPI schema out of the Swagger UI bundle and strip /api/v1 prefixes cleanly.
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v[0-9]+",
     "COMPONENT_SPLIT_REQUEST": True,

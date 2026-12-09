@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+/// Singleton service managing local push notifications and daily hydration reminders.
 class NotificationService {
   static const List<int> _reminderHours = [9, 11, 13, 15, 17, 19, 21];
 
@@ -17,8 +18,10 @@ class NotificationService {
   bool _notificationsEnabled = true;
   bool _waterRemindersRequested = false;
 
+  /// Whether local notifications are currently enabled by user settings.
   bool get notificationsEnabled => _notificationsEnabled;
 
+  /// Initializes timezone data, platform notification settings, and permissions.
   Future<void> initialize() async {
     if (_isInitialized) return;
 
@@ -62,12 +65,14 @@ class NotificationService {
     _isInitialized = true;
   }
 
+  /// Enables or disables notifications, preserving water reminder intent across toggles.
   Future<void> setEnabled(bool enabled) async {
     _notificationsEnabled = enabled;
     if (enabled) {
       await initialize();
       if (_waterRemindersRequested) await scheduleWaterReminders();
     } else {
+      // Preserve whether reminders were requested so re-enabling restores them.
       final resumeWaterReminders = _waterRemindersRequested;
       await _cancelAllNotifications();
       _waterRemindersRequested = resumeWaterReminders;
@@ -93,7 +98,7 @@ class NotificationService {
     debugPrint('Notification tapped: ${response.payload}');
   }
 
-  // Schedule daily water reminders (every 2 hours from 9 AM to 9 PM)
+  /// Schedules daily water reminders every 2 hours from 9 AM to 9 PM.
   Future<void> scheduleWaterReminders() async {
     _waterRemindersRequested = true;
     if (!_notificationsEnabled) return;
@@ -163,6 +168,7 @@ class NotificationService {
       minute,
     );
 
+    // Roll forward to tomorrow if today's target time has already elapsed.
     if (scheduledDate.isBefore(now)) {
       scheduledDate = scheduledDate.add(const Duration(days: 1));
     }
@@ -182,7 +188,7 @@ class NotificationService {
     ];
   }
 
-  // Show immediate notification (when glass is completed)
+  /// Shows an immediate milestone notification when a water glass is logged.
   Future<void> showGlassCompletedNotification(
     int glassNumber,
     int dailyGoal,
@@ -213,6 +219,7 @@ class NotificationService {
     );
   }
 
+  /// Shows a celebration notification when the daily hydration goal is reached.
   Future<void> showGoalReachedNotification(int dailyGoal) async {
     if (!_notificationsEnabled) return;
     const androidDetails = AndroidNotificationDetails(
@@ -241,6 +248,7 @@ class NotificationService {
     );
   }
 
+  /// Cancels all scheduled reminders and clears the active reminder request flag.
   Future<void> cancelAllReminders() async {
     _waterRemindersRequested = false;
     await _cancelAllNotifications();

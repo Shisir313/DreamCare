@@ -4,7 +4,9 @@ import '../../../../core/utils/constants.dart';
 import '../../domain/models/appointment.dart';
 import '../../domain/models/doctor.dart';
 
+/// Repository for querying doctors and their available consultation slots.
 class DoctorRepository {
+  /// Creates a [DoctorRepository] using [client] or a configured [Dio] instance.
   DoctorRepository({Dio? client})
     : _client =
           client ??
@@ -13,12 +15,14 @@ class DoctorRepository {
               baseUrl: ApiConstants.baseUrl,
               connectTimeout: ApiConstants.connectTimeout,
               receiveTimeout: ApiConstants.receiveTimeout,
+              // Bypass ngrok interstitial page when testing against tunneled backends.
               headers: const {'ngrok-skip-browser-warning': 'true'},
             ),
           );
 
   final Dio _client;
 
+  /// Fetches doctors, optionally filtered by [specialty] and [availableToday].
   Future<List<Doctor>> getDoctors({
     DoctorSpecialty? specialty,
     bool? availableToday,
@@ -34,6 +38,7 @@ class DoctorRepository {
         response.data,
         'doctors',
       ).map((item) => DoctorData.fromJson(_asMap(item, 'doctor'))).toList();
+      // Backend filters by specialty; availabilityToday is applied client-side.
       if (availableToday == true) {
         return doctors.where((doctor) => doctor.isAvailableToday).toList();
       }
@@ -43,6 +48,7 @@ class DoctorRepository {
     }
   }
 
+  /// Fetches a single doctor profile by [id].
   Future<Doctor> getDoctor(String id) async {
     try {
       final response = await _client.get<Map<String, dynamic>>(
@@ -54,6 +60,7 @@ class DoctorRepository {
     }
   }
 
+  /// Fetches available [TimeSlot] entries for [doctorId] on [date].
   Future<List<TimeSlot>> getAvailableSlots(
     String doctorId,
     DateTime date,
@@ -77,7 +84,9 @@ class DoctorRepository {
   }
 }
 
+/// JSON deserialization helpers for [Doctor] payloads.
 class DoctorData {
+  /// Parses a [Doctor] from a backend JSON map.
   static Doctor fromJson(Map<String, dynamic> json) {
     final specialtyLabel = _string(json['specialty']);
     return Doctor(
@@ -101,7 +110,9 @@ class DoctorData {
   }
 }
 
+/// JSON deserialization helpers for [TimeSlot] payloads.
 class SlotData {
+  /// Parses a [TimeSlot] from [json], anchoring time-only strings to [date].
   static TimeSlot fromJson(Map<String, dynamic> json, DateTime date) {
     final start = _time(json['startTime'], date);
     final end = _time(json['endTime'], date);
@@ -115,11 +126,15 @@ class SlotData {
   }
 }
 
+/// Exception representing a normalized backend API error message.
 class ApiRequestException implements Exception {
+  /// Creates an [ApiRequestException] with a user-facing [message].
   const ApiRequestException(this.message);
 
+  /// User-facing error description.
   final String message;
 
+  /// Extracts a readable error message from a [DioException] response payload.
   factory ApiRequestException.fromDio(DioException error) {
     final data = error.response?.data;
     String? message;
@@ -127,6 +142,7 @@ class ApiRequestException implements Exception {
       message = _optionalString(
         data['detail'] ?? data['message'] ?? data['error'],
       );
+      // Fall back to the first field-level validation error if no top-level key is present.
       if (message == null) {
         for (final value in data.values) {
           if (value is List && value.isNotEmpty) {
@@ -203,6 +219,7 @@ DateTime _time(Object? value, DateTime date) {
   final text = value?.toString() ?? '';
   final parsed = DateTime.tryParse(text);
   if (parsed != null) return parsed;
+  // Support time-only strings (e.g. "09:30:00") by combining them with the requested date.
   final parts = text.split(':');
   if (parts.length >= 2) {
     final hour = int.tryParse(parts[0]) ?? 0;

@@ -33,6 +33,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       duration: const Duration(milliseconds: 1800),
     )..forward();
 
+    // Defer session restore until after the first frame so Riverpod state updates don't run during initState.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_restoreSession());
     });
@@ -48,6 +49,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         final user = ref.read(authProvider).user;
         final localOnboarded =
             ref.read(localStorageServiceProvider).isOnboardingComplete();
+        // Doctors go straight to their clinical dashboard; patients resume onboarding if incomplete on both backend and local storage.
         context.go(
           user?.isDoctor == true
               ? RouteNames.doctorDashboard
@@ -56,6 +58,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               : RouteNames.onboardingWelcome,
         );
       case Success(value: false):
+        // Stay on splash so the user sees the prompt and can tap to continue to login.
         setState(() => _isRestoringSession = false);
       case Error(failure: final failure):
         setState(() {
@@ -66,6 +69,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   }
 
   void _navigateToLogin() {
+    // Ignore taps while session restoration is still running or after navigation already fired.
     if (_hasNavigated || _isRestoringSession || !mounted) return;
     _hasNavigated = true;
     context.go(RouteNames.login);
@@ -94,7 +98,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // 1. Ambient Aesthetic Soft Radial Glow
+              // 1. Ambient Aesthetic Soft Radial Glow (IgnorePointer prevents overflowing circles from blocking taps)
               Positioned(
                 top: -80,
                 right: -60,

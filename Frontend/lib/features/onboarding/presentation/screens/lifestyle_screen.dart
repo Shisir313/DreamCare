@@ -9,8 +9,9 @@ import '../../../../core/widgets/onboarding/selection_chip_group.dart';
 import '../../domain/models/lifestyle_profile.dart';
 import '../providers/onboarding_provider.dart';
 
-/// Onboarding screen 2: Lifestyle
+/// Onboarding step 2: captures sleep duration, activity level, and stress level.
 class LifestyleScreen extends ConsumerStatefulWidget {
+  /// Creates a [LifestyleScreen].
   const LifestyleScreen({super.key});
 
   @override

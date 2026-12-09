@@ -5,9 +5,12 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../domain/models/membership_data.dart';
 
+/// Displays verified payment details and the newly activated membership summary.
 class PaymentSuccessScreen extends StatelessWidget {
+  /// Creates a [PaymentSuccessScreen] for the given [confirmation].
   const PaymentSuccessScreen({required this.confirmation, super.key});
 
+  /// Verified purchase and membership details to display.
   final MembershipPurchaseConfirmation confirmation;
 
   @override
@@ -20,6 +23,7 @@ class PaymentSuccessScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
+        // LayoutBuilder + IntrinsicHeight lets Spacer pin the button to the bottom while remaining scrollable on small viewports.
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
@@ -101,6 +105,7 @@ class PaymentSuccessScreen extends StatelessWidget {
   }
 }
 
+/// Key-value summary row with right-aligned wrapped values.
 class _InfoRow extends StatelessWidget {
   const _InfoRow({required this.label, required this.value});
 

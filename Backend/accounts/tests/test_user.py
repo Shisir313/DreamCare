@@ -12,6 +12,7 @@ User = get_user_model()
 
 @pytest.mark.django_db
 def test_create_patient_user():
+    """Verify create_user provisions a non-staff patient with a UUID primary key."""
     user = User.objects.create_user(
         email="sujana@example.com",
         password="TestPassword123!",
@@ -31,21 +32,25 @@ def test_create_patient_user():
 
 @pytest.mark.django_db
 def test_email_is_normalized():
+    """Verify create_user normalizes the email domain to lowercase."""
     user = User.objects.create_user(
         email="TRIYOG@EXAMPLE.COM",
         password="TestPassword123!",
     )
+    # Django's BaseUserManager.normalize_email lowercases only the domain, preserving local-part case.
     assert user.email == "TRIYOG@example.com"
 
 
 @pytest.mark.django_db
 def test_create_user_without_email_raises():
+    """Verify create_user raises ValueError when email is empty."""
     with pytest.raises(ValueError, match="The Email field must be set."):
         User.objects.create_user(email="")
 
 
 @pytest.mark.django_db
 def test_create_superuser():
+    """Verify create_superuser assigns admin role and staff/superuser flags."""
     admin = User.objects.create_superuser(
         email="admin@dermacare.np",
         password="AdminPassword123!",

@@ -5,7 +5,9 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../domain/models/notification_item.dart';
 
+/// Screen displaying the user's notifications with read/mark-all-read actions.
 class NotificationsScreen extends ConsumerWidget {
+  /// Creates a [NotificationsScreen].
   const NotificationsScreen({super.key});
 
   @override
@@ -97,6 +99,7 @@ class NotificationsScreen extends ConsumerWidget {
   ) async {
     try {
       await ref.read(notificationRepositoryProvider).markRead(notification.id);
+      // Re-fetch notifications so the unread badge/styling updates immediately.
       ref.invalidate(notificationsProvider);
     } catch (error) {
       if (context.mounted) {

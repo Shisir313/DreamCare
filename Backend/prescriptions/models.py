@@ -11,6 +11,8 @@ from core.models import CoreBaseModel, TimeStampedModel, UUIDModel
 
 
 class PrescriptionStatus(models.TextChoices):
+    """Lifecycle states for a clinical prescription."""
+
     ACTIVE = "active", "Active"
     COMPLETED = "completed", "Completed"
     CANCELLED = "cancelled", "Cancelled"
@@ -80,6 +82,7 @@ class Prescription(UUIDModel, TimeStampedModel):
         )
 
     def clean(self):
+        """Enforce immutability of clinical fields once a prescription is published."""
         super().clean()
         if self.pk:
             orig = Prescription.objects.filter(pk=self.pk).first()
@@ -104,6 +107,8 @@ class Prescription(UUIDModel, TimeStampedModel):
                         )
 
     def save(self, *args, **kwargs):
+        """Validate model constraints before persisting to enforce publication immutability."""
+        # Run full_clean() on every save so programmatic updates cannot bypass clean().
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -131,10 +136,13 @@ class PrescriptionAccessAuditLog(CoreBaseModel):
 
     @staticmethod
     def hash_value(val: str) -> str:
+        """Return a SHA-256 hex digest so PII (IP/User-Agent) is never stored in plaintext."""
         return hashlib.sha256(val.strip().encode("utf-8")).hexdigest()
 
 
 class WeeklyCheckInStatus(models.TextChoices):
+    """Review states for a patient's weekly photo check-in."""
+
     SUBMITTED = "submitted", "Submitted"
     REVIEWED = "reviewed", "Reviewed"
 
@@ -197,6 +205,7 @@ class WeeklyCheckIn(UUIDModel, TimeStampedModel):
     class Meta:
         ordering = ["week_number"]
         constraints = [
+            # Prevent duplicate check-in submissions for the same membership week.
             models.UniqueConstraint(
                 fields=["membership", "week_number"],
                 name="unique_membership_week_checkin",

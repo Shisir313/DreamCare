@@ -7,6 +7,8 @@ from core.models import TimeStampedModel, UUIDModel
 
 
 class DermatologistSpecialty(models.TextChoices):
+    """Supported medical and cosmetic dermatology specializations."""
+
     DERMATOLOGIST = "dermatologist", "Dermatologist"
     COSMETOLOGIST = "cosmetologist", "Cosmetologist"
     AESTHETICIAN = "aesthetician", "Aesthetician"
@@ -61,11 +63,13 @@ class DermatologistProfile(UUIDModel, TimeStampedModel):
         ordering = ["-rating", "-experience_years"]
 
     def __str__(self) -> str:
+        """Return human-readable doctor title, NMC number, and verification status."""
         status = "Verified" if self.is_verified else "Pending Verification"
         return f"Dr. {self.user.get_full_name()} ({self.nmc_number}) - {status}"
 
     @property
     def fee_npr(self) -> int:
+        """Convert stored fee from integer paisa to whole NPR."""
         return self.consultation_fee_paisa // 100
 
 
@@ -84,6 +88,7 @@ class AvailabilitySlot(UUIDModel, TimeStampedModel):
     class Meta:
         ordering = ["start_time"]
         constraints = [
+            # Prevent a dermatologist from creating duplicate slots at the exact same timestamp.
             models.UniqueConstraint(
                 fields=["dermatologist", "start_time"],
                 name="unique_dermatologist_slot",
@@ -91,11 +96,14 @@ class AvailabilitySlot(UUIDModel, TimeStampedModel):
         ]
 
     def __str__(self) -> str:
+        """Return doctor name, ISO start time, and booking state."""
         booked = "BOOKED" if self.is_booked else "AVAILABLE"
         return f"Slot {self.dermatologist.user.get_full_name()} [{self.start_time.isoformat()}] ({booked})"
 
 
 class AppointmentStatus(models.TextChoices):
+    """Lifecycle states of a consultation appointment."""
+
     SCHEDULED = "scheduled", "Scheduled"
     CONFIRMED = "confirmed", "Confirmed"
     IN_PROGRESS = "in_progress", "In Progress"
@@ -105,6 +113,8 @@ class AppointmentStatus(models.TextChoices):
 
 
 class AppointmentType(models.TextChoices):
+    """Delivery modes supported for consultation bookings."""
+
     VIDEO = "video", "Video Consultation"
     IN_PERSON = "in_person", "In-Person Visit"
 
@@ -122,6 +132,7 @@ class Appointment(UUIDModel, TimeStampedModel):
         on_delete=models.CASCADE,
         related_name="doctor_appointments",
     )
+    # PROTECT prevents deleting an availability slot while an appointment still references it.
     slot = models.OneToOneField(
         AvailabilitySlot,
         on_delete=models.PROTECT,
@@ -138,6 +149,7 @@ class Appointment(UUIDModel, TimeStampedModel):
         choices=AppointmentType.choices,
         default=AppointmentType.VIDEO,
     )
+    # Snapshot fee at booking time so later profile fee edits do not alter past records.
     fee_paisa = models.PositiveIntegerField(help_text="Fee in integer paisa at booking time.")
     symptoms = models.TextField(blank=True)
     notes = models.TextField(blank=True)
@@ -153,8 +165,10 @@ class Appointment(UUIDModel, TimeStampedModel):
         ]
 
     def __str__(self) -> str:
+        """Return appointment identifier, participants, and current status."""
         return f"Appointment {self.id}: {self.patient.email} with Dr. {self.dermatologist.user.get_full_name()} [{self.status}]"
 
     @property
     def fee_npr(self) -> int:
+        """Convert snapshot fee from integer paisa to whole NPR."""
         return self.fee_paisa // 100

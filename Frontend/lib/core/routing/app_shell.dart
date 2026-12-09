@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
 
+/// Root navigation shell that wraps main tab routes with a persistent
+/// [BottomNavigationBar].
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.location,
@@ -10,11 +12,16 @@ class AppShell extends StatelessWidget {
     super.key,
   });
 
+  /// Current matched router location used to highlight the active tab.
   final String location;
+
+  /// Active nested route content displayed above the navigation bar.
   final Widget child;
 
+  /// Maps the current route path to its corresponding bottom navigation tab.
   int get _selectedIndex {
     if (location.startsWith(RouteNames.routine)) return 1;
+    // Membership and progress routes live under the "Care" tab alongside prescriptions.
     if (location.startsWith(RouteNames.prescriptions) ||
         location.startsWith('/membership') ||
         location.startsWith('/progress')) {

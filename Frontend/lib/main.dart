@@ -8,6 +8,7 @@ import 'core/storage/local_storage_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/constants.dart';
 
+/// Application entry point. Initializes bindings and local storage before booting [DermaCareApp].
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -15,12 +16,14 @@ void main() async {
   try {
     prefs = await SharedPreferences.getInstance();
   } catch (e) {
+    // Allow startup to continue with the default in-memory LocalStorageService fallback.
     debugPrint('Could not initialize SharedPreferences: $e');
   }
 
   runApp(
     ProviderScope(
       overrides: [
+        // Override the default in-memory storage only when persistent SharedPreferences succeeded.
         if (prefs != null)
           localStorageServiceProvider.overrideWithValue(
             LocalStorageService(prefs),

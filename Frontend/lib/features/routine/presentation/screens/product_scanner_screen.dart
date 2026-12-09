@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 
+/// Screen for capturing a product photo or entering ingredients to evaluate skin compatibility.
 class ProductScannerScreen extends StatefulWidget {
   const ProductScannerScreen({super.key});
 
@@ -21,6 +22,7 @@ class _ProductScannerScreenState extends State<ProductScannerScreen> {
   _ProductAnalysisResult? _analysisResult;
   bool _isAnalyzing = false;
 
+  // Sample product ingredient lists for quick testing without taking a photo.
   static const List<({String name, String ingredients})> _presets = [
     (
       name: 'Cetaphil Gentle Skin Cleanser',
@@ -97,9 +99,11 @@ class _ProductScannerScreenState extends State<ProductScannerScreen> {
     }
 
     setState(() => _isAnalyzing = true);
+    // Brief delay so the loading indicator is visible before presenting local analysis results.
     await Future<void>.delayed(const Duration(milliseconds: 350));
     if (!mounted) return;
 
+    // Combine product name and ingredient list so keyword matching covers both inputs.
     final combinedInput = [
       if (productName.isNotEmpty) productName,
       if (ingredientsText.isNotEmpty) ingredientsText,
@@ -449,6 +453,7 @@ class _IngredientAnalyzer {
     final normalized = rawText.toLowerCase();
     final beneficial = <String>[];
     final cautions = <String>[];
+    // Start from a neutral-positive baseline and adjust based on detected actives/irritants.
     var score = 88;
 
     for (final entry in _beneficialMap.entries) {
@@ -465,8 +470,10 @@ class _IngredientAnalyzer {
       }
     }
 
+    // Clamp score so extreme ingredient lists never hit 0 or 100.
     score = score.clamp(20, 98);
 
+    // Multiple irritants or a low score classify as potential irritant; any caution lowers to caution.
     final verdict = cautions.length >= 2 || score < 60
         ? _ScanVerdict.irritant
         : cautions.isNotEmpty || score < 78

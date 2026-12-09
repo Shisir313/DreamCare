@@ -38,7 +38,7 @@ def sanitize_and_strip_exif(uploaded_file) -> tuple[ContentFile, str, int]:
             {"file": ["Uploaded file is not a valid or readable image."]}
         ) from exc
 
-    # Re-open after verify()
+    # Image.verify() consumes/closes the underlying file stream, so reopen from offset 0.
     uploaded_file.seek(0)
     img = Image.open(uploaded_file)
 
@@ -46,6 +46,7 @@ def sanitize_and_strip_exif(uploaded_file) -> tuple[ContentFile, str, int]:
     try:
         img = ImageOps.exif_transpose(img)
     except Exception:
+        # Ignore malformed EXIF orientation tags rather than rejecting an otherwise valid image.
         pass
 
     # 4. Normalize format to clean JPEG
@@ -99,7 +100,7 @@ def generate_signed_photo_url(
     }
     signed_token = signer.sign_object(payload)
 
-    # Log audit entry
+    # Log audit entry using a one-way IP hash to avoid storing raw client IPs.
     client_ip = get_client_ip(request) if request else "127.0.0.1"
     ip_hash = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()
 
@@ -130,6 +131,7 @@ def verify_signed_photo_token(token: str, max_age_seconds: int = 900) -> FacePho
 
     photo_id = payload.get("photo_id")
     try:
+        # Restrict streaming to active photos so soft-deleted assets immediately become inaccessible.
         return FacePhoto.objects.get(id=photo_id, is_active=True)
     except FacePhoto.DoesNotExist as exc:
         raise ValidationError(

@@ -7,6 +7,8 @@ from core.models import CoreBaseModel
 
 
 class SkinType(models.TextChoices):
+    """Supported clinical skin type classifications."""
+
     DRY = "dry", "Dry"
     OILY = "oily", "Oily"
     COMBINATION = "combination", "Combination"
@@ -15,6 +17,8 @@ class SkinType(models.TextChoices):
 
 
 class SkinTone(models.TextChoices):
+    """Fitzpatrick-scale skin tone categories."""
+
     FAIR = "fair", "Fair (Fitzpatrick I-II)"
     MEDIUM = "medium", "Medium (Fitzpatrick III-IV)"
     OLIVE = "olive", "Olive (Fitzpatrick IV-V)"
@@ -22,24 +26,32 @@ class SkinTone(models.TextChoices):
 
 
 class RoutineLevel(models.TextChoices):
+    """Preferred complexity tiers for daily skincare routines."""
+
     BEGINNER = "beginner", "Beginner (1-2 steps)"
     INTERMEDIATE = "intermediate", "Intermediate (3-4 steps)"
     ADVANCED = "advanced", "Advanced (5+ steps)"
 
 
 class SunExposure(models.TextChoices):
+    """Daily UV and sunlight exposure buckets."""
+
     LOW = "low", "Low (< 1 hour daily)"
     MODERATE = "moderate", "Moderate (1-3 hours daily)"
     HIGH = "high", "High (3+ hours daily)"
 
 
 class StressLevel(models.TextChoices):
+    """Self-reported daily stress level options."""
+
     LOW = "low", "Low"
     MODERATE = "moderate", "Moderate"
     HIGH = "high", "High"
 
 
 class ActivityLevel(models.TextChoices):
+    """Weekly physical activity frequency tiers."""
+
     SEDENTARY = "sedentary", "Sedentary"
     LIGHT = "light", "Light (1-2 days/week)"
     MODERATE = "moderate", "Moderate (3-4 days/week)"
@@ -100,11 +112,14 @@ class SkinProfile(CoreBaseModel):
     )
 
     class Meta:
+        """Model metadata for SkinProfile."""
+
         db_table = "profiles_skin_profile"
         verbose_name = "Skin Profile"
         verbose_name_plural = "Skin Profiles"
 
     def __str__(self):
+        """Return a readable identifier with the user's email and skin type."""
         return f"SkinProfile({self.user.email}, {self.skin_type})"
 
 
@@ -147,16 +162,20 @@ class LifestyleProfile(CoreBaseModel):
     )
 
     class Meta:
+        """Model metadata for LifestyleProfile."""
+
         db_table = "profiles_lifestyle_profile"
         verbose_name = "Lifestyle Profile"
         verbose_name_plural = "Lifestyle Profiles"
 
     def __str__(self):
+        """Return a readable identifier with the user's email and computed BMI."""
         return f"LifestyleProfile({self.user.email}, BMI: {self.bmi})"
 
     @property
     def bmi(self) -> float | None:
         """Compute Body Mass Index (BMI = kg / m^2) server-side."""
+        # Guard against missing measurements or non-positive height to avoid division by zero.
         if not self.height_cm or not self.weight_kg or self.height_cm <= 0:
             return None
         height_m = self.height_cm / 100.0
@@ -168,6 +187,7 @@ class LifestyleProfile(CoreBaseModel):
         bmi_val = self.bmi
         if bmi_val is None:
             return None
+        # Apply standard WHO BMI cutoffs (<18.5 underweight, <25 normal, <30 overweight, >=30 obese).
         if bmi_val < 18.5:
             return "underweight"
         if bmi_val < 25.0:

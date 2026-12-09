@@ -34,11 +34,13 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated DRF APIClient instance."""
     return APIClient()
 
 
 @pytest.fixture
 def user(db):
+    """Create a test patient with default plans and mandatory consent records."""
     user = User.objects.create_user(
         email="sujana@example.com",
         password="Password123!",
@@ -47,6 +49,7 @@ def user(db):
     initialize_default_policies()
     seed_default_plans()
 
+    # Satisfy consent gates required by authenticated API views.
     for p in ConsentPolicy.objects.filter(is_mandatory=True):
         ConsentRecord.objects.create(
             user=user,
@@ -60,6 +63,7 @@ def user(db):
 
 @pytest.mark.django_db
 def test_list_plans_with_integer_paisa(api_client):
+    """Verify public plan listing returns integer paisa and NPR rupee pricing."""
     url = reverse("api_v1:plans_direct")
     response = api_client.get(url)
     assert response.status_code == status.HTTP_200_OK
@@ -77,6 +81,7 @@ def test_list_plans_with_integer_paisa(api_client):
 
 @pytest.mark.django_db
 def test_select_plan_and_activate_lifecycle(api_client, user):
+    """Verify plan selection creates a PENDING membership and activation grants entitlements."""
     api_client.force_authenticate(user=user)
 
     # 1. Select Premium Plan -> PENDING
@@ -109,6 +114,7 @@ def test_select_plan_and_activate_lifecycle(api_client, user):
 
 @pytest.mark.django_db
 def test_request_time_expiry_enforcement(user):
+    """Verify request-time checks expire an active membership past its end_date."""
     membership = create_pending_membership(user, PlanCode.BASIC)
     activate_membership(membership)
 
@@ -127,6 +133,7 @@ def test_request_time_expiry_enforcement(user):
 
 @pytest.mark.django_db
 def test_scheduled_expiry_job(user):
+    """Verify the batch expiry task marks overdue active memberships as EXPIRED."""
     membership = create_pending_membership(user, PlanCode.BASIC)
     activate_membership(membership)
 
@@ -144,6 +151,7 @@ def test_scheduled_expiry_job(user):
 
 @pytest.mark.django_db
 def test_entitlement_consumption_and_guard(user):
+    """Verify consultation and check-in counters decrement and reject when exhausted."""
     membership = create_pending_membership(user, PlanCode.BASIC)
     activate_membership(membership)
     assert membership.consultations_remaining == 1
@@ -166,12 +174,14 @@ def test_entitlement_consumption_and_guard(user):
 
 @pytest.mark.django_db
 def test_free_trial_is_one_time_and_not_listed_as_a_paid_plan(user):
+    """Verify free trial is granted once, hidden from paid plans, and sets trial quotas."""
     trial = grant_free_trial(user)
 
     assert trial is not None
     assert trial.plan.code == PlanCode.FREE_TRIAL
     assert trial.plan.price_paisa == 0
     assert trial.end_date - trial.start_date == timedelta(days=30)
+    # Free trial allows unlimited consultations without tracking a numeric counter.
     assert trial.consultations_remaining == 0
     assert trial.checkins_remaining == 4
     assert trial.is_currently_active
@@ -181,6 +191,7 @@ def test_free_trial_is_one_time_and_not_listed_as_a_paid_plan(user):
 
 @pytest.mark.django_db
 def test_existing_patient_backfill_grants_a_full_trial_once(user):
+    """Verify data migrations idempotently backfill one full 30-day trial per existing patient."""
     initial_trial_migration = import_module(
         "memberships.migrations.0002_free_trial_plan_and_existing_trials"
     )
@@ -189,6 +200,7 @@ def test_existing_patient_backfill_grants_a_full_trial_once(user):
     )
     schema_editor = SimpleNamespace(connection=connection)
 
+    # Invoke twice to confirm the backfill migration is safe to re-run without duplicates.
     initial_trial_migration.grant_trials_to_existing_patients(apps, schema_editor)
     initial_trial_migration.grant_trials_to_existing_patients(apps, schema_editor)
     expanded_trial_migration.expand_free_trial_entitlements(apps, schema_editor)
@@ -203,6 +215,7 @@ def test_existing_patient_backfill_grants_a_full_trial_once(user):
 
 @pytest.mark.django_db
 def test_free_trial_does_not_replace_an_active_paid_membership(user):
+    """Verify granting a trial queues it as PENDING until the active paid plan ends."""
     paid_membership = create_pending_membership(user, PlanCode.BASIC)
     activate_membership(paid_membership)
 
@@ -214,6 +227,7 @@ def test_free_trial_does_not_replace_an_active_paid_membership(user):
 
 @pytest.mark.django_db
 def test_queued_trial_activates_when_paid_membership_expires(user):
+    """Verify a queued free trial activates automatically once the paid plan expires."""
     paid_membership = create_pending_membership(user, PlanCode.BASIC)
     activate_membership(paid_membership)
     trial = grant_free_trial(user)
@@ -233,6 +247,7 @@ def test_queued_trial_activates_when_paid_membership_expires(user):
 
 @pytest.mark.django_db
 def test_cancelling_paid_membership_starts_queued_trial(user):
+    """Verify cancelling an active paid membership immediately activates a queued free trial."""
     paid_membership = create_pending_membership(user, PlanCode.BASIC)
     activate_membership(paid_membership)
     trial = grant_free_trial(user)
@@ -247,6 +262,7 @@ def test_cancelling_paid_membership_starts_queued_trial(user):
 
 @pytest.mark.django_db
 def test_membership_cancellation(api_client, user):
+    """Verify the cancel endpoint transitions an active membership and stores the reason."""
     api_client.force_authenticate(user=user)
     membership = create_pending_membership(user, PlanCode.BASIC)
     activate_membership(membership)

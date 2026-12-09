@@ -9,8 +9,9 @@ import '../../../../core/widgets/onboarding/selection_chip_group.dart';
 import '../../domain/models/onboarding_data.dart';
 import '../providers/onboarding_provider.dart';
 
-/// Onboarding screen 4: Medical History
+/// Onboarding step 4: collects allergies, skin conditions, medications, and notes.
 class MedicalHistoryScreen extends ConsumerStatefulWidget {
+  /// Creates a [MedicalHistoryScreen].
   const MedicalHistoryScreen({super.key});
 
   @override
@@ -38,6 +39,7 @@ class _MedicalHistoryScreenState extends ConsumerState<MedicalHistoryScreen> {
     setState(() => _isSubmitting = true);
 
     try {
+      // Normalize blank optional text fields to null so the model reflects unset values.
       final medicalHistory = MedicalHistory(
         allergies: _allergies.toList(),
         skinConditions: _conditions.toList(),

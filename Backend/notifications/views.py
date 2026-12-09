@@ -31,6 +31,8 @@ class NotificationListView(APIView):
         tags=["Notifications"],
     )
     def get(self, request):
+        """Return all notifications belonging to the authenticated user."""
+        # Ordering is inherited from Notification.Meta.ordering (newest first).
         notifications = Notification.objects.filter(user=request.user)
         return Response(
             NotificationSerializer(notifications, many=True).data, status=status.HTTP_200_OK
@@ -50,12 +52,14 @@ class NotificationMarkReadView(APIView):
         tags=["Notifications"],
     )
     def post(self, request, notification_id):
+        """Mark the given notification as read for the authenticated user."""
         try:
             notification = mark_notification_as_read(
                 notification_id=notification_id,
                 user=request.user,
             )
         except Notification.DoesNotExist as exc:
+            # Return 404 for both missing IDs and notifications owned by other users.
             raise Http404("Notification not found.") from exc
 
         return Response(NotificationSerializer(notification).data, status=status.HTTP_200_OK)
@@ -74,7 +78,9 @@ class NotificationMarkAllReadView(APIView):
         tags=["Notifications"],
     )
     def post(self, request):
+        """Mark every unread notification for the current user as read and return the updated list."""
         mark_all_notifications_as_read(user=request.user)
+        # Re-query and return the full notification list so the client state stays in sync.
         notifications = Notification.objects.filter(user=request.user)
         return Response(
             NotificationSerializer(notifications, many=True).data, status=status.HTTP_200_OK
@@ -94,6 +100,7 @@ class RegisterDeviceTokenView(APIView):
         tags=["Notifications"],
     )
     def post(self, request):
+        """Validate and upsert the authenticated user's FCM device token."""
         serializer = RegisterDeviceTokenRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 

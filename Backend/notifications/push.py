@@ -28,9 +28,11 @@ class MockFCMPushService(BasePushNotificationService):
     """Sandbox/Testing push notification service that logs and records dispatches."""
 
     def __init__(self):
+        """Initialize an in-memory log of dispatched payloads for test inspection."""
         self.dispatched_messages = []
 
     def send_to_token(self, token: str, title: str, body: str, data: dict = None) -> bool:
+        """Record the push payload in memory and log a truncated token preview."""
         payload = {
             "token": token,
             "title": title,
@@ -42,6 +44,7 @@ class MockFCMPushService(BasePushNotificationService):
         return True
 
     def send_to_user(self, user, title: str, body: str, data: dict = None) -> int:
+        """Dispatch the push payload to every device token registered to the user."""
         tokens = list(user.device_tokens.values_list("fcm_token", flat=True))
         delivered_count = 0
         for token in tokens:
@@ -56,4 +59,5 @@ push_service: BasePushNotificationService = MockFCMPushService()
 
 
 def get_push_service() -> BasePushNotificationService:
+    """Return the active push notification service singleton."""
     return push_service

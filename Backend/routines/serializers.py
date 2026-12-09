@@ -13,6 +13,8 @@ from routines.services import get_local_kathmandu_date
 
 
 class RoutineTaskSerializer(serializers.ModelSerializer):
+    """Serializer for a routine task including today's completion status."""
+
     is_completed = serializers.SerializerMethodField()
 
     class Meta:
@@ -28,6 +30,7 @@ class RoutineTaskSerializer(serializers.ModelSerializer):
         )
 
     def get_is_completed(self, obj):
+        """Check whether the task was completed on the current Asia/Kathmandu date."""
         return RoutineTaskLog.objects.filter(
             task=obj,
             user=obj.routine.user,
@@ -36,6 +39,8 @@ class RoutineTaskSerializer(serializers.ModelSerializer):
 
 
 class UserRoutineSerializer(serializers.ModelSerializer):
+    """Serializer for a user's personalized routine and its ordered AM/PM tasks."""
+
     tasks = RoutineTaskSerializer(many=True, read_only=True)
 
     class Meta:
@@ -51,12 +56,16 @@ class UserRoutineSerializer(serializers.ModelSerializer):
 
 
 class ToggleTaskResponseSerializer(serializers.Serializer):
+    """Response payload returned after toggling a routine task's completion state."""
+
     task_id = serializers.UUIDField()
     is_completed = serializers.BooleanField()
     date = serializers.DateField()
 
 
 class HydrationGoalSerializer(serializers.ModelSerializer):
+    """Serializer for the user's daily hydration goal and clinical disclaimers."""
+
     class Meta:
         model = HydrationGoal
         fields = (
@@ -70,18 +79,26 @@ class HydrationGoalSerializer(serializers.ModelSerializer):
 
 
 class CalculateHydrationRequestSerializer(serializers.Serializer):
+    """Request payload for weight-based hydration goal calculation."""
+
     weight_kg = serializers.FloatField(required=False, min_value=20, max_value=300)
 
 
 class SetHydrationGoalRequestSerializer(serializers.Serializer):
+    """Request payload for manually setting a daily hydration goal in glasses."""
+
     daily_goal_glasses = serializers.IntegerField(min_value=4, max_value=16)
 
 
 class LogWaterIntakeRequestSerializer(serializers.Serializer):
+    """Request payload for logging consumed water glasses."""
+
     glasses = serializers.IntegerField(default=1, min_value=1, max_value=20)
 
 
 class ReminderPreferenceSerializer(serializers.ModelSerializer):
+    """Serializer for AM/PM routine and water reminder notification preferences."""
+
     class Meta:
         model = ReminderPreference
         fields = (

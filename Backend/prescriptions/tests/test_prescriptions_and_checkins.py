@@ -31,6 +31,7 @@ from prescriptions.services import (
 
 @pytest.fixture
 def patient_user(db):
+    """Create a patient user with an accepted active Terms of Service consent record."""
     user = User.objects.create_user(
         email="sujana_m7@example.com",
         password="ValidPassword123!",
@@ -57,6 +58,7 @@ def patient_user(db):
 
 @pytest.fixture
 def active_membership(patient_user):
+    """Create an active Basic membership with 4 check-in entitlements."""
     seed_default_plans()
     basic_plan = Plan.objects.get(code=PlanCode.BASIC)
     now = timezone.now()
@@ -73,6 +75,7 @@ def active_membership(patient_user):
 
 @pytest.fixture
 def doctor_user(db):
+    """Create a dermatologist user account."""
     return User.objects.create_user(
         email="dr_anjali_m7@dermacare.np",
         password="DoctorPassword123!",
@@ -83,6 +86,7 @@ def doctor_user(db):
 
 @pytest.fixture
 def verified_doctor(doctor_user):
+    """Create an administratively verified dermatologist profile."""
     return DermatologistProfile.objects.create(
         user=doctor_user,
         nmc_number="NMC-77777",
@@ -96,6 +100,7 @@ def verified_doctor(doctor_user):
 
 @pytest.fixture
 def unverified_doctor(db):
+    """Create an unverified dermatologist profile for negative permission tests."""
     user = User.objects.create_user(
         email="dr_unverified_m7@dermacare.np",
         password="DoctorPassword123!",
@@ -111,6 +116,7 @@ def unverified_doctor(db):
 
 @pytest.fixture
 def sample_medications():
+    """Return a representative two-medication payload for prescription tests."""
     return [
         {
             "name": "Adapalene Gel 0.1%",
@@ -135,6 +141,7 @@ def sample_medications():
 def test_create_prescription_by_verified_dermatologist(
     doctor_user, verified_doctor, patient_user, sample_medications
 ):
+    """Verified dermatologists can author and immediately publish v1 prescriptions."""
     prescription = create_prescription(
         doctor_user=doctor_user,
         patient_id=patient_user.id,
@@ -153,6 +160,7 @@ def test_create_prescription_by_verified_dermatologist(
 def test_unverified_doctor_or_patient_cannot_create_prescription(
     unverified_doctor, patient_user, sample_medications
 ):
+    """Unverified doctors and patients are blocked from authoring prescriptions."""
     # Unverified doctor raises ValidationError
     with pytest.raises(ValidationError) as exc_info:
         create_prescription(
@@ -177,6 +185,7 @@ def test_unverified_doctor_or_patient_cannot_create_prescription(
 def test_prescription_immutability_after_publishing(
     doctor_user, verified_doctor, patient_user, sample_medications
 ):
+    """Published prescriptions reject direct clinical field edits at model validation."""
     prescription = create_prescription(
         doctor_user=doctor_user,
         patient_id=patient_user.id,
@@ -197,6 +206,7 @@ def test_prescription_immutability_after_publishing(
 def test_amend_prescription_creates_new_version(
     doctor_user, verified_doctor, patient_user, sample_medications
 ):
+    """Amending a published prescription creates v+1 and marks the original completed."""
     orig = create_prescription(
         doctor_user=doctor_user,
         patient_id=patient_user.id,
@@ -227,6 +237,7 @@ def test_amend_prescription_creates_new_version(
 def test_patient_read_logs_audit_record(
     doctor_user, verified_doctor, patient_user, sample_medications
 ):
+    """Patient GET requests on a prescription record a hashed IP/User-Agent audit log."""
     prescription = create_prescription(
         doctor_user=doctor_user,
         patient_id=patient_user.id,
@@ -252,6 +263,7 @@ def test_patient_read_logs_audit_record(
 
 @pytest.mark.django_db
 def test_weekly_checkin_unlock_logic_in_asia_kathmandu(patient_user, active_membership):
+    """Week 1 unlocks on start_date while Week 2 remains locked until start_date + 7 days."""
     # Week 1 is unlocked immediately on start date
     checkin_w1 = submit_weekly_checkin(
         user=patient_user,
@@ -273,6 +285,7 @@ def test_weekly_checkin_unlock_logic_in_asia_kathmandu(patient_user, active_memb
 
 @pytest.mark.django_db
 def test_submit_weekly_checkin_consumes_entitlement(patient_user, active_membership):
+    """Submitting a weekly check-in decrements the membership's remaining check-in quota."""
     assert active_membership.checkins_remaining == 4
 
     submit_weekly_checkin(
@@ -287,7 +300,9 @@ def test_submit_weekly_checkin_consumes_entitlement(patient_user, active_members
 
 @pytest.mark.django_db
 def test_free_trial_allows_paid_checkin_features(patient_user):
+    """Free-trial memberships can submit all 4 weekly check-ins once unlocked."""
     trial = grant_free_trial(patient_user)
+    # Backdate start_date by 22 days so all 4 weekly windows (days 0, 7, 14, 21) are unlocked.
     trial.start_date = timezone.now() - timedelta(days=22)
     trial.save(update_fields=["start_date"])
 
@@ -303,6 +318,7 @@ def test_free_trial_allows_paid_checkin_features(patient_user):
 def test_expired_membership_locks_checkin_submission_but_history_readable(
     patient_user, active_membership
 ):
+    """Expired memberships block new check-in submissions while keeping past history readable."""
     # Submit week 1 while active
     submit_weekly_checkin(
         user=patient_user,
@@ -335,6 +351,7 @@ def test_expired_membership_locks_checkin_submission_but_history_readable(
 def test_dermatologist_reviews_weekly_checkin(
     doctor_user, verified_doctor, patient_user, active_membership
 ):
+    """Verified dermatologists can review a submitted check-in and attach clinical feedback."""
     checkin = submit_weekly_checkin(
         user=patient_user,
         week_number=1,

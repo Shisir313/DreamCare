@@ -9,6 +9,7 @@ from core.exceptions import custom_exception_handler
 
 
 def test_validation_error_formatting():
+    """Verify field-level ValidationErrors are wrapped under error.details with code validation_error."""
     factory = APIRequestFactory()
     request = Request(factory.post("/test/"))
     context = {"request": request}
@@ -24,6 +25,7 @@ def test_validation_error_formatting():
 
 
 def test_single_detail_validation_error_has_readable_message():
+    """Verify single-key detail errors promote the text to error.message and leave details as None."""
     factory = APIRequestFactory()
     request = Request(factory.post("/test/"))
     context = {"request": request}
@@ -33,11 +35,13 @@ def test_single_detail_validation_error_has_readable_message():
     response = custom_exception_handler(exc, context)
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
+    # Single-detail payloads should flatten cleanly rather than repeating the text in details.
     assert response.data["error"]["message"] == message
     assert response.data["error"]["details"] is None
 
 
 def test_not_found_formatting():
+    """Verify Django Http404 is converted to a 404 response with code not_found."""
     factory = APIRequestFactory()
     request = Request(factory.get("/missing/"))
     context = {"request": request}
@@ -49,6 +53,7 @@ def test_not_found_formatting():
 
 
 def test_permission_denied_formatting():
+    """Verify DRF PermissionDenied is formatted as a 403 error with code permission_denied."""
     factory = APIRequestFactory()
     request = Request(factory.get("/secret/"))
     context = {"request": request}
@@ -60,6 +65,7 @@ def test_permission_denied_formatting():
 
 
 def test_unhandled_exception_formatting():
+    """Verify unexpected exceptions return a generic 500 server_error without leaking internals."""
     factory = APIRequestFactory()
     request = Request(factory.get("/crash/"))
     context = {"request": request}

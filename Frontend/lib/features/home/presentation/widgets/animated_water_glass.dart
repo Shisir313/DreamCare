@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 
 import 'dart:math';
 
+/// Interactive animated water glass showing daily hydration progress with wave, sound, and haptic feedback.
 class AnimatedWaterGlass extends StatefulWidget {
   final int current;
   final int total;
@@ -46,6 +47,7 @@ class _AnimatedWaterGlassState extends State<AnimatedWaterGlass>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.current != widget.current) {
       _updateAnimation();
+      // Only play feedback when water is added, not when undoing a glass.
       if (widget.current > oldWidget.current) {
         _playSound();
         _vibrate();
@@ -57,6 +59,7 @@ class _AnimatedWaterGlassState extends State<AnimatedWaterGlass>
     final newValue = widget.current / widget.total;
     final currentValue = _fillAnimation.value;
 
+    // Tween from the current visual fill level so rapid taps animate smoothly.
     _fillAnimation = Tween<double>(
       begin: currentValue,
       end: newValue,
@@ -149,7 +152,7 @@ class _AnimatedWaterGlassState extends State<AnimatedWaterGlass>
                     ),
                   ),
 
-                  // Text overlay
+                  // Text overlay (switches to white once fill passes halfway for contrast)
                   Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -219,7 +222,7 @@ class _AnimatedWaterGlassState extends State<AnimatedWaterGlass>
   }
 }
 
-// Wave animation painter
+/// Custom painter that renders a sine-wave surface at the top of the water fill.
 class WavePainter extends CustomPainter {
   final Animation<double> animation;
   final Color color;
@@ -255,5 +258,5 @@ class WavePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(WavePainter oldDelegate) => true;
+  bool shouldRepaint(WavePainter oldDelegate) => true; // Driven by super(repaint: animation).
 }

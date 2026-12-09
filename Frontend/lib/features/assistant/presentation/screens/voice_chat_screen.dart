@@ -4,6 +4,7 @@ import 'package:avatar_glow/avatar_glow.dart';
 import '../../../../core/widgets/character/dermi_character.dart';
 import '../../../../core/services/voice_assistant_service.dart';
 
+/// Interactive voice and text chat screen for conversing with the Dermi mascot.
 class VoiceChatScreen extends StatefulWidget {
   const VoiceChatScreen({super.key});
 
@@ -43,6 +44,7 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
     if (_assistant.isSpeakingNotifier.value) {
       setState(() => _dermiState = DermiState.talking);
     } else if (_dermiState == DermiState.talking) {
+      // Show a brief happy expression after finishing speech before returning to idle.
       setState(() => _dermiState = DermiState.happy);
       Future.delayed(const Duration(milliseconds: 1400), () {
         if (mounted && _dermiState == DermiState.happy) {
@@ -63,6 +65,7 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
 
   Future<void> _initialize() async {
     await _assistant.initialize();
+    // Gate mic capture until speech/TTS engines finish initializing.
     if (mounted) setState(() => _isInitialized = true);
     _greetUser();
   }
@@ -89,6 +92,7 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
   }
 
   void _scrollToBottom() {
+    // Delay slightly so ListView measures the newly inserted chat bubble first.
     Future.delayed(const Duration(milliseconds: 80), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -104,6 +108,7 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
   Future<void> _startListening() async {
     if (!_isInitialized || _isProcessing) return;
 
+    // Treat a second mic tap while listening as a manual stop toggle.
     if (_isCapturingVoice || _assistant.isListening) {
       _assistant.stopListening();
       return;
@@ -118,6 +123,7 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
     try {
       recognizedText = await _assistant.listen();
     } finally {
+      // Reset capture flags before running command processing or showing fallback text.
       if (mounted) {
         setState(() {
           _isCapturingVoice = false;
@@ -171,11 +177,13 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
     _addMessage(response, isUser: false);
 
     if (_voiceEnabled) {
+      // Pause briefly so the reply bubble appears before TTS begins speaking.
       await Future.delayed(_responseSpeechDelay);
       if (mounted && _voiceEnabled) {
         await _assistant.speak(response);
       }
     } else {
+      // When muted, show a brief happy reaction since TTS won't trigger _onSpeakingChanged.
       setState(() => _dermiState = DermiState.happy);
       await Future.delayed(const Duration(milliseconds: 1200));
       if (mounted) setState(() => _dermiState = DermiState.idle);
@@ -293,6 +301,7 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  // Pulse an outer ring around Dermi only while actively listening.
                   _dermiState == DermiState.listening
                       ? AvatarGlow(
                           glowColor: colorScheme.primary,
@@ -550,15 +559,23 @@ class _VoiceChatScreenState extends State<VoiceChatScreen>
   }
 }
 
+/// Single message entry displayed in the voice chat timeline.
 class ChatMessage {
+  /// The message body text.
   final String text;
+
+  /// Whether the message was sent by the user (`true`) or Dermi (`false`).
   final bool isUser;
+
+  /// Timestamp recorded when the message was created.
   final DateTime timestamp;
 
+  /// Creates a [ChatMessage] stamped with the current time.
   ChatMessage({required this.text, required this.isUser})
       : timestamp = DateTime.now();
 }
 
+/// Chat bubble widget with directional tail styling and audio replay for Dermi replies.
 class _ChatBubble extends StatelessWidget {
   final ChatMessage message;
   final Function(String) onReplay;

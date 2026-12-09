@@ -51,6 +51,7 @@ class _PasswordFieldState extends State<PasswordField> {
       textInputAction: widget.textInputAction ?? TextInputAction.done,
       obscureText: _obscureText,
       enabled: widget.enabled,
+      // Cap password length to prevent oversized hashing payloads on the backend.
       maxLength: 128,
       prefixIcon: const Icon(Icons.lock_outline),
       suffixIcon: IconButton(

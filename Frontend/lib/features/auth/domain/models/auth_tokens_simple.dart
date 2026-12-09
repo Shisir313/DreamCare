@@ -1,18 +1,25 @@
 /// Authentication tokens - simple Dart class
 class AuthTokens {
+  /// Creates an [AuthTokens] pair with an expiration timestamp.
   const AuthTokens({
     required this.accessToken,
     required this.refreshToken,
     required this.expiresAt,
   });
 
+  /// Short-lived JWT access token sent in `Authorization` headers.
   final String accessToken;
+
+  /// Long-lived token used to obtain a fresh access token.
   final String refreshToken;
+
+  /// Timestamp when [accessToken] expires.
   final DateTime expiresAt;
 
   /// Check if access token is expired or about to expire (within 5 minutes)
   bool get isExpired {
     final now = DateTime.now();
+    // Refresh proactively 5 minutes early to avoid mid-request 401 failures.
     const buffer = Duration(minutes: 5);
     return now.isAfter(expiresAt.subtract(buffer));
   }
@@ -23,6 +30,7 @@ class AuthTokens {
     return expiresAt.difference(now);
   }
 
+  /// Returns a copy of these tokens with any provided fields replaced.
   AuthTokens copyWith({
     String? accessToken,
     String? refreshToken,

@@ -7,7 +7,9 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../data/repositories/appointment_repository.dart';
 import '../../domain/models/appointment.dart';
 
+/// Screen for joining and participating in a video consultation room.
 class VideoCallScreen extends StatefulWidget {
+  /// Creates a [VideoCallScreen] for [appointmentId].
   const VideoCallScreen({
     required this.appointmentId,
     this.appointment,
@@ -58,6 +60,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       _startCall(tokenData: data);
     } catch (error) {
       if (!mounted) return;
+      // On token failure (e.g. room not yet open), stay in the waiting room with retry/preview options.
       setState(() {
         _isConnecting = false;
         _inCall = false;
@@ -67,6 +70,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
   }
 
   void _startCall({Map<String, dynamic>? tokenData}) {
+    // Cancel any existing timer before starting a fresh call-duration counter.
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _elapsedSeconds++);
@@ -99,6 +103,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
     final channel =
         _tokenData?['roomChannel']?.toString() ??
         appointment?.roomChannel ??
+        // Fall back to a deterministic local channel name when no server channel is available.
         'room_${widget.appointmentId.substring(0, 8)}';
 
     return Scaffold(

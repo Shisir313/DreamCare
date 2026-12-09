@@ -20,6 +20,7 @@ class EsewaGatewayAdapter(BasePaymentGateway):
     """Adapter for eSewa ePay v2 sandbox and production API."""
 
     def __init__(self):
+        """Load eSewa merchant credentials and select sandbox or production endpoints."""
         # Defaults to official eSewa test merchant credentials
         self.product_code = getattr(settings, "ESEWA_PRODUCT_CODE", "EPAYTEST")
         self.secret_key = getattr(settings, "ESEWA_SECRET_KEY", "8gBm/:&EnhH.1/q")
@@ -55,7 +56,7 @@ class EsewaGatewayAdapter(BasePaymentGateway):
         if "." not in amount_npr_str and (attempt.amount_paisa % 100 != 0):
             amount_npr_str = f"{attempt.amount_paisa / 100.0:.2f}"
 
-        # Exact total_amount integer or float string
+        # eSewa v2 HMAC validation requires whole NPR amounts without trailing ".00"
         total_amount = (
             str(int(attempt.amount_paisa / 100))
             if (attempt.amount_paisa % 100 == 0)
@@ -110,6 +111,7 @@ class EsewaGatewayAdapter(BasePaymentGateway):
 
         req = urllib.request.Request(
             request_url,
+            # Custom User-Agent prevents upstream WAF/CDN blocks on default Python urllib requests
             headers={"User-Agent": "DermaCare-Nepal/1.0"},
             method="GET",
         )
@@ -130,7 +132,7 @@ class EsewaGatewayAdapter(BasePaymentGateway):
         # eSewa returns "COMPLETE" on success
         if status_val == "COMPLETE":
             ref_id = data.get("ref_id")
-            # Verify amount consistency
+            # Round before int() to avoid float precision drift (e.g. 399.0 * 100) when comparing paisa
             verified_amount = float(data.get("total_amount", 0.0))
             verified_paisa = int(round(verified_amount * 100))
 

@@ -17,11 +17,13 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated DRF test client."""
     return APIClient()
 
 
 @pytest.fixture
 def patient_user(db):
+    """Create a patient user with mandatory consents and seeded recommendation rules."""
     user = User.objects.create_user(
         email="sujana@example.com",
         password="Password123!",
@@ -44,6 +46,7 @@ def patient_user(db):
 
 @pytest.mark.django_db
 def test_rule_engine_matches_sujana_persona(api_client, patient_user):
+    """Rule engine selects an advisory routine matching oily/acne profile with disclaimers."""
     api_client.force_authenticate(user=patient_user)
 
     # Set Sujana's profile: oily, acne
@@ -74,6 +77,7 @@ def test_rule_engine_matches_sujana_persona(api_client, patient_user):
 
 @pytest.mark.django_db
 def test_task_toggle_check_off_and_uncheck(api_client, patient_user):
+    """Toggling a routine task alternates its completion state for today's Kathmandu date."""
     api_client.force_authenticate(user=patient_user)
     SkinProfile.objects.create(user=patient_user, skin_type=SkinType.COMBINATION)
 
@@ -110,6 +114,7 @@ def test_task_toggle_check_off_and_uncheck(api_client, patient_user):
 
 @pytest.mark.django_db
 def test_hydration_formula_and_daily_logging(api_client, patient_user):
+    """Weight-based hydration calculation and water logging match expected totals and timestamps."""
     api_client.force_authenticate(user=patient_user)
 
     # Calculate goal for 60kg patient
@@ -140,7 +145,9 @@ def test_hydration_formula_and_daily_logging(api_client, patient_user):
 
 @pytest.mark.django_db
 def test_home_routine_and_hydration_work_without_consent(api_client, patient_user):
+    """Dashboard routine and hydration endpoints remain accessible even without consent records."""
     api_client.force_authenticate(user=patient_user)
+    # Remove consent records to confirm non-clinical home tracking does not gate on consent.
     ConsentRecord.objects.filter(user=patient_user).delete()
     SkinProfile.objects.create(user=patient_user, skin_type=SkinType.COMBINATION)
 
@@ -153,6 +160,7 @@ def test_home_routine_and_hydration_work_without_consent(api_client, patient_use
 
 @pytest.mark.django_db
 def test_hydration_log_can_undo_one_glass_at_a_time(api_client, patient_user):
+    """Deleting water intake decrements one glass at a time and returns 404 when empty."""
     api_client.force_authenticate(user=patient_user)
     log_url = reverse("api_v1:log_water_intake_direct")
     today_url = reverse("api_v1:today_water_direct")
@@ -176,6 +184,7 @@ def test_hydration_log_can_undo_one_glass_at_a_time(api_client, patient_user):
 
 @pytest.mark.django_db
 def test_patient_can_save_selected_hydration_goal(api_client, patient_user):
+    """Patients can override their daily hydration target in 250 mL glasses."""
     api_client.force_authenticate(user=patient_user)
 
     response = api_client.put(
@@ -191,6 +200,7 @@ def test_patient_can_save_selected_hydration_goal(api_client, patient_user):
 
 @pytest.mark.django_db
 def test_daily_summary_aggregation(api_client, patient_user):
+    """Daily summary combines routine task completions and hydration logs in Asia/Kathmandu."""
     api_client.force_authenticate(user=patient_user)
     SkinProfile.objects.create(user=patient_user, skin_type=SkinType.OILY)
 
@@ -218,6 +228,7 @@ def test_daily_summary_aggregation(api_client, patient_user):
 
 @pytest.mark.django_db
 def test_reminder_preferences(api_client, patient_user):
+    """Patients can update AM/PM routine times and water reminder intervals."""
     api_client.force_authenticate(user=patient_user)
     reminders_url = reverse("api_v1:routines:reminder_preferences")
 

@@ -14,12 +14,15 @@ from routines.models import (
 
 
 class RoutineTaskInline(admin.TabularInline):
+    """Inline editor for AM/PM tasks belonging to a UserRoutine."""
+
     model = RoutineTask
     extra = 0
 
 
 @admin.register(RecommendationRule)
 class RecommendationRuleAdmin(admin.ModelAdmin):
+    """Admin interface for versioned clinical recommendation rules."""
     list_display = ["name", "version", "routine_level", "is_active", "created_at"]
     list_filter = ["is_active", "version", "routine_level"]
     search_fields = ["name", "description"]
@@ -27,6 +30,7 @@ class RecommendationRuleAdmin(admin.ModelAdmin):
 
 @admin.register(UserRoutine)
 class UserRoutineAdmin(admin.ModelAdmin):
+    """Admin interface for patient-assigned skincare routines and inline tasks."""
     list_display = ["id", "user_email", "title", "rule_name", "is_active", "created_at"]
     list_filter = ["is_active", "created_at"]
     search_fields = ["user__email", "user__name", "title"]
@@ -41,6 +45,7 @@ class UserRoutineAdmin(admin.ModelAdmin):
 
 @admin.register(HydrationGoal)
 class HydrationGoalAdmin(admin.ModelAdmin):
+    """Admin interface for user daily hydration targets."""
     list_display = ["user_email", "daily_goal_ml", "daily_goal_glasses", "created_at"]
     search_fields = ["user__email", "user__name"]
 
@@ -50,6 +55,7 @@ class HydrationGoalAdmin(admin.ModelAdmin):
 
 @admin.register(WaterIntakeLog)
 class WaterIntakeLogAdmin(admin.ModelAdmin):
+    """Admin interface for timestamped water intake logs."""
     list_display = ["user_email", "glasses", "milliliters", "log_date", "logged_at"]
     list_filter = ["log_date"]
     search_fields = ["user__email", "user__name"]
@@ -60,6 +66,7 @@ class WaterIntakeLogAdmin(admin.ModelAdmin):
 
 @admin.register(RoutineTaskLog)
 class RoutineTaskLogAdmin(admin.ModelAdmin):
+    """Admin interface for daily routine task completion logs."""
     list_display = ["user_email", "task_name", "log_date", "completed_at"]
     list_filter = ["log_date"]
     search_fields = ["user__email", "user__name", "task__step_name"]
@@ -73,6 +80,7 @@ class RoutineTaskLogAdmin(admin.ModelAdmin):
 
 @admin.register(ReminderPreference)
 class ReminderPreferenceAdmin(admin.ModelAdmin):
+    """Admin interface for user AM/PM routine and hydration reminder settings."""
     list_display = [
         "user_email",
         "morning_routine_time",

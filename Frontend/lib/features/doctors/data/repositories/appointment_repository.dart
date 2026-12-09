@@ -4,12 +4,15 @@ import '../../../../core/network/api_client.dart';
 import 'doctor_repository.dart';
 import '../../domain/models/appointment.dart';
 
+/// Repository for fetching, booking, managing, and joining appointments.
 class AppointmentRepository {
+  /// Creates an [AppointmentRepository] using [apiClient] or a default instance.
   AppointmentRepository({ApiClient? apiClient})
     : _apiClient = apiClient ?? ApiClient();
 
   final ApiClient _apiClient;
 
+  /// Fetches all appointments for the authenticated user.
   Future<List<Appointment>> getAppointments() async {
     try {
       final response = await _apiClient.get<List<dynamic>>(
@@ -29,6 +32,7 @@ class AppointmentRepository {
     }
   }
 
+  /// Fetches a single appointment by [id].
   Future<Appointment> getAppointment(String id) async {
     try {
       final response = await _apiClient.get<Map<String, dynamic>>(
@@ -40,6 +44,7 @@ class AppointmentRepository {
     }
   }
 
+  /// Books an appointment for [slotId] with the given [type] and optional [symptoms].
   Future<Appointment> bookAppointment({
     required String slotId,
     required AppointmentType type,
@@ -50,6 +55,7 @@ class AppointmentRepository {
         '/consultations/book/',
         data: {
           'slot_id': slotId,
+          // Backend expects snake_case consultation type strings.
           'type': type == AppointmentType.video ? 'video' : 'in_person',
           'symptoms': symptoms ?? '',
         },
@@ -60,6 +66,7 @@ class AppointmentRepository {
     }
   }
 
+  /// Cancels the appointment [id] with the provided [reason].
   Future<void> cancelAppointment(String id, {required String reason}) async {
     try {
       await _apiClient.post<void>(
@@ -71,6 +78,7 @@ class AppointmentRepository {
     }
   }
 
+  /// Reschedules the appointment [id] to [newSlotId].
   Future<void> rescheduleAppointment(
     String id, {
     required String newSlotId,
@@ -85,6 +93,7 @@ class AppointmentRepository {
     }
   }
 
+  /// Requests a video room token payload for [appointmentId].
   Future<Map<String, dynamic>> getVideoToken(String appointmentId) async {
     try {
       final response = await _apiClient.post<Map<String, dynamic>>(
@@ -96,6 +105,7 @@ class AppointmentRepository {
     }
   }
 
+  /// Creates a new doctor availability slot between [startTime] and [endTime].
   Future<void> createSlot({
     required DateTime startTime,
     required DateTime endTime,
@@ -114,7 +124,9 @@ class AppointmentRepository {
   }
 }
 
+/// JSON deserialization helpers for [Appointment] payloads.
 class AppointmentData {
+  /// Parses an [Appointment] from a backend JSON map.
   static Appointment fromJson(Map<String, dynamic> json) {
     final doctorData = json['doctor'];
     final doctor = doctorData is Map
@@ -137,6 +149,7 @@ class AppointmentData {
       symptoms: _optionalString(json['symptoms']),
       notes: _optionalString(json['notes']),
       roomChannel: _optionalString(json['roomChannel']),
+      // Mirror roomChannel into meetingLink so video-link UI checks work consistently.
       meetingLink: _optionalString(json['roomChannel']),
       createdAt: _optionalDateTime(json['createdAt']),
     );
@@ -144,6 +157,7 @@ class AppointmentData {
 }
 
 AppointmentStatus _status(Object? value) {
+  // Strip underscores so snake_case values (e.g. in_progress, no_show) match.
   switch (value?.toString().toLowerCase().replaceAll('_', '')) {
     case 'confirmed':
       return AppointmentStatus.confirmed;
@@ -170,6 +184,7 @@ Map<String, dynamic> _asMap(Object? value) {
 
 String _string(Object? value) => value?.toString() ?? '';
 
+// Treat empty strings as null so UI null-checks hide blank optional fields.
 String? _optionalString(Object? value) {
   if (value == null) return null;
   final result = value.toString();

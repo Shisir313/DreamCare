@@ -8,8 +8,9 @@ import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/inputs/dermacare_text_field.dart';
 import '../../../auth/presentation/providers/auth_provider_simple.dart';
 
-/// Edit profile screen
+/// Screen for editing the authenticated user's name and phone number.
 class EditProfileScreen extends ConsumerStatefulWidget {
+  /// Creates an [EditProfileScreen].
   const EditProfileScreen({super.key});
 
   @override

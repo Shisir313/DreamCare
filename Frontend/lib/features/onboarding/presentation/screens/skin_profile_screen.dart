@@ -9,8 +9,9 @@ import '../../../../core/widgets/onboarding/selection_chip_group.dart';
 import '../../domain/models/skin_profile.dart';
 import '../providers/onboarding_provider.dart';
 
-/// Onboarding screen 1: Skin Profile
+/// Onboarding step 1: collects primary skin type, concerns, and skincare goals.
 class SkinProfileScreen extends ConsumerStatefulWidget {
+  /// Creates a [SkinProfileScreen].
   const SkinProfileScreen({super.key});
 
   @override

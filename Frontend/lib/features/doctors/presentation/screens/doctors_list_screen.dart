@@ -40,6 +40,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
     final doctors = _doctors ?? const <Doctor>[];
     final query = _searchQuery.trim().toLowerCase();
     if (query.isEmpty) return doctors;
+    // Apply text search client-side on top of the repository's specialty/availability filter.
     return doctors.where((doctor) {
       final specialtyText =
           (doctor.specialtyLabel ?? doctor.specialty.displayName).toLowerCase();
@@ -396,6 +397,7 @@ class _DoctorCard extends StatelessWidget {
   }
 
   String _initials(String name) {
+    // Strip the "Dr." honorific so avatars show the doctor's name initial instead of 'D'.
     final words = name.replaceFirst(RegExp(r'^Dr\.?\s*'), '').split(' ');
     if (words.isEmpty || words.first.isEmpty) return '?';
     return words.first[0].toUpperCase();

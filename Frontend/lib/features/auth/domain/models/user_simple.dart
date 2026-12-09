@@ -1,5 +1,6 @@
 /// User model - simple Dart class without Freezed
 class User {
+  /// Creates an immutable [User] profile instance.
   const User({
     required this.id,
     required this.phone,
@@ -13,17 +14,37 @@ class User {
     this.updatedAt,
   });
 
+  /// Unique backend user identifier.
   final String id;
+
+  /// User's phone number.
   final String phone;
+
+  /// User's full name.
   final String name;
+
+  /// Account role (e.g., `'patient'` or `'dermatologist'`).
   final String role;
+
+  /// Optional email address.
   final String? email;
+
+  /// Optional date of birth used to compute [age].
   final DateTime? dateOfBirth;
+
+  /// Optional URL to the user's avatar image.
   final String? profilePhotoUrl;
+
+  /// Whether the user has finished the onboarding flow.
   final bool isOnboarded;
+
+  /// Timestamp when the user profile was created or loaded.
   final DateTime createdAt;
+
+  /// Timestamp of the most recent profile update, if any.
   final DateTime? updatedAt;
 
+  /// Whether this account belongs to a dermatologist user.
   bool get isDoctor => role == 'dermatologist';
 
   /// Display name or fallback
@@ -37,6 +58,7 @@ class User {
     if (dateOfBirth == null) return null;
     final now = DateTime.now();
     var age = now.year - dateOfBirth!.year;
+    // Subtract one year if this year's birthday has not occurred yet.
     if (now.month < dateOfBirth!.month ||
         (now.month == dateOfBirth!.month && now.day < dateOfBirth!.day)) {
       age--;

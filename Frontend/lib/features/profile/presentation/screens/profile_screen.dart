@@ -9,8 +9,9 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider_simple.dart';
 
-/// Profile screen
+/// Displays the user's profile summary, photo upload, and navigation to account/health sections.
 class ProfileScreen extends ConsumerStatefulWidget {
+  /// Creates a [ProfileScreen].
   const ProfileScreen({super.key});
 
   @override
@@ -22,6 +23,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _isChangingPhoto = false;
 
   Future<void> _changeProfilePhoto() async {
+    // Guard against concurrent photo picker/upload invocations.
     if (_isChangingPhoto) return;
     setState(() => _isChangingPhoto = true);
     try {

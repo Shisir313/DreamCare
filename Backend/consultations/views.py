@@ -60,6 +60,7 @@ class DoctorListView(APIView):
         tags=["Consultations"],
     )
     def get(self, request):
+        """Return verified dermatologists filtered by optional specialty and search query."""
         queryset = DermatologistProfile.objects.filter(is_verified=True).select_related("user")
 
         specialty = request.query_params.get("specialty")
@@ -90,6 +91,7 @@ class DoctorDetailView(APIView):
         tags=["Consultations"],
     )
     def get(self, request, doctor_id):
+        """Return full profile details for a verified dermatologist."""
         try:
             doctor = DermatologistProfile.objects.select_related("user").get(
                 id=doctor_id,
@@ -121,6 +123,7 @@ class DoctorSlotsView(APIView):
         tags=["Consultations"],
     )
     def get(self, request, doctor_id):
+        """Return unbooked availability slots for a verified doctor on the requested date."""
         try:
             doctor = DermatologistProfile.objects.get(id=doctor_id, is_verified=True)
         except DermatologistProfile.DoesNotExist as exc:
@@ -131,6 +134,7 @@ class DoctorSlotsView(APIView):
             try:
                 target_date = timezone.datetime.strptime(date_str, "%Y-%m-%d").date()
             except ValueError:
+                # Fall back to today in local timezone if date param is malformed
                 target_date = timezone.localdate()
         else:
             target_date = timezone.localdate()
@@ -157,6 +161,7 @@ class CreateSlotView(APIView):
         tags=["Consultations"],
     )
     def post(self, request):
+        """Create an availability slot for the authenticated dermatologist."""
         if request.user.role != UserRole.DERMATOLOGIST and not request.user.is_staff:
             raise PermissionDenied("Only registered dermatologists can create availability slots.")
 
@@ -168,6 +173,7 @@ class CreateSlotView(APIView):
         serializer = CreateSlotRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        # Idempotent creation prevents duplicate slots for the same start time
         slot, _ = AvailabilitySlot.objects.get_or_create(
             dermatologist=doctor,
             start_time=serializer.validated_data["start_time"],
@@ -190,6 +196,7 @@ class BookAppointmentView(APIView):
         tags=["Consultations"],
     )
     def post(self, request):
+        """Book an appointment for the authenticated patient using their membership."""
         serializer = BookAppointmentRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -201,6 +208,7 @@ class BookAppointmentView(APIView):
                 symptoms=serializer.validated_data.get("symptoms", ""),
             )
         except DjangoValidationError as exc:
+            # Convert Django ValidationError from service layer into DRF HTTP 400 response
             raise ValidationError(
                 exc.message_dict if hasattr(exc, "message_dict") else exc.messages
             ) from exc
@@ -220,6 +228,7 @@ class AppointmentListView(APIView):
         tags=["Consultations"],
     )
     def get(self, request):
+        """List appointments scoped to the authenticated dermatologist or patient."""
         if request.user.role == UserRole.DERMATOLOGIST and hasattr(
             request.user, "dermatologist_profile"
         ):
@@ -248,6 +257,7 @@ class AppointmentDetailView(APIView):
         tags=["Consultations"],
     )
     def get(self, request, appointment_id):
+        """Return details for a single appointment if the requester is a participant or staff."""
         try:
             appointment = Appointment.objects.select_related(
                 "slot", "patient", "dermatologist__user"
@@ -279,6 +289,7 @@ class CancelAppointmentView(APIView):
         tags=["Consultations"],
     )
     def post(self, request, appointment_id):
+        """Cancel an appointment and return the updated appointment payload."""
         serializer = CancelAppointmentRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -309,6 +320,7 @@ class RescheduleAppointmentView(APIView):
         tags=["Consultations"],
     )
     def post(self, request, appointment_id):
+        """Reschedule a confirmed appointment to a new slot with the same doctor."""
         serializer = RescheduleAppointmentRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -339,6 +351,7 @@ class AppointmentVideoTokenView(APIView):
         tags=["Consultations"],
     )
     def post(self, request, appointment_id):
+        """Generate and return a short-lived Agora RTC token for an active appointment."""
         try:
             token_data = generate_video_token_for_appointment(
                 appointment_id=appointment_id,

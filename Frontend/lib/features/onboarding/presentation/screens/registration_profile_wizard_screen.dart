@@ -13,9 +13,15 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../auth/presentation/providers/auth_provider_simple.dart';
 import '../../../auth/domain/models/login_request_simple.dart';
 
+/// Five-step registration and profile setup wizard.
+///
+/// When [registrationRequest] is provided, creates the user account on final
+/// submission before saving personal, skin, lifestyle, and hydration details.
 class RegistrationProfileWizardScreen extends ConsumerStatefulWidget {
+  /// Creates a [RegistrationProfileWizardScreen].
   const RegistrationProfileWizardScreen({super.key, this.registrationRequest});
 
+  /// Pending registration credentials when entered directly from sign-up.
   final RegisterRequest? registrationRequest;
 
   @override
@@ -33,6 +39,7 @@ class _RegistrationProfileWizardScreenState
 
   int _step = 0; // 0..4 (1 of 5 .. 5 of 5)
   bool _isSaving = false;
+  // Track completed side effects so retrying after a partial failure is idempotent.
   bool _accountCreated = false;
   bool _profilePhotoUploaded = false;
 
@@ -67,6 +74,7 @@ class _RegistrationProfileWizardScreenState
     Color(0xFF4D2B1B),
   ];
 
+  // Maps the 6 Fitzpatrick tone swatches (Type I..VI) to backend skin_tone enum values.
   static const _fitzpatrickBackendValues = <String>[
     'fair',
     'fair',
@@ -138,9 +146,11 @@ class _RegistrationProfileWizardScreenState
   int get _recommendedDailyGlasses {
     final weightKg = _validWeightKg;
     if (weightKg == null) return 8;
+    // Estimate daily water intake at 35 ml/kg divided into 250 ml glasses.
     return ((weightKg * 35 / 250).ceil()).clamp(4, 16);
   }
 
+  // Preserve manual +/- adjustments instead of overwriting them when weight changes.
   int get _effectiveDailyGlasses =>
       _dailyGoalCustomized ? _dailyGlasses : _recommendedDailyGlasses;
 
@@ -227,6 +237,7 @@ class _RegistrationProfileWizardScreenState
         _profilePhotoUploaded = true;
       }
 
+      // Map UI labels to the backend's expected routine_level and sun_exposure enums.
       final mappedRoutineLevel = switch (_routineLevel) {
         'None' || 'Basic' => 'beginner',
         'Moderate' => 'intermediate',
@@ -308,6 +319,7 @@ class _RegistrationProfileWizardScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    // Intercept system back on steps > 0 so users step backward within the wizard.
     return PopScope<void>(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -1260,6 +1272,7 @@ class _SkinTypeAssessmentPageState extends State<_SkinTypeAssessmentPage> {
   @override
   void initState() {
     super.initState();
+    // The 4-option home assessment does not have a 'sensitive' branch, so fall back to 'dry'.
     _selected = widget.initialSkinType == 'sensitive'
         ? 'dry'
         : widget.initialSkinType;

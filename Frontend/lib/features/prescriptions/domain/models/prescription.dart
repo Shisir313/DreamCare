@@ -8,6 +8,7 @@ enum PrescriptionStatus {
   expired,
   unknown;
 
+  /// Human-readable label for UI badges and filter chips.
   String get displayName {
     switch (this) {
       case PrescriptionStatus.active:
@@ -23,6 +24,7 @@ enum PrescriptionStatus {
     }
   }
 
+  /// Parses a status string from JSON, falling back to [PrescriptionStatus.unknown].
   static PrescriptionStatus fromJson(Object? value) {
     final normalized = value?.toString().toLowerCase();
     return PrescriptionStatus.values.firstWhere(
@@ -34,6 +36,7 @@ enum PrescriptionStatus {
 
 /// Medication in a prescription
 class Medication {
+  /// Creates an immutable [Medication] entry.
   const Medication({
     required this.name,
     required this.dosage,
@@ -43,13 +46,25 @@ class Medication {
     this.beforeMeal = false,
   });
 
+  /// Medication name.
   final String name;
+
+  /// Prescribed strength or amount (e.g., `"10 mg"`).
   final String dosage;
+
+  /// Dosing schedule (e.g., `"Twice daily"`).
   final String frequency; // e.g., "Twice daily", "Once at night"
+
+  /// Treatment duration (e.g., `"7 days"`).
   final String duration; // e.g., "7 days", "2 weeks"
+
+  /// Optional additional administration notes.
   final String? instructions;
+
+  /// Whether the medication should be taken before meals.
   final bool beforeMeal;
 
+  /// Parses a [Medication] from a backend JSON map.
   factory Medication.fromJson(Map<String, dynamic> json) {
     return Medication(
       name: json['name']?.toString() ?? '',
@@ -61,6 +76,7 @@ class Medication {
     );
   }
 
+  /// Returns a copy of this medication with the given fields replaced.
   Medication copyWith({
     String? name,
     String? dosage,
@@ -82,6 +98,7 @@ class Medication {
 
 /// Prescription model
 class Prescription {
+  /// Creates an immutable [Prescription] record.
   const Prescription({
     required this.id,
     required this.doctorId,
@@ -98,20 +115,46 @@ class Prescription {
     required this.isPublished,
   });
 
+  /// Unique prescription identifier.
   final String id;
+
+  /// Identifier of the prescribing doctor.
   final String doctorId;
+
+  /// Identifier of the patient.
   final String userId;
+
+  /// List of prescribed medications.
   final List<Medication> medications;
+
+  /// Clinical diagnosis summary.
   final String diagnosis;
+
+  /// Date the prescription was issued.
   final DateTime prescribedDate;
+
+  /// Current lifecycle status of the prescription.
   final PrescriptionStatus status;
+
+  /// Optional embedded doctor profile when expanded by the API.
   final Doctor? doctor;
+
+  /// Optional clinician notes for the patient.
   final String? notes;
+
+  /// Optional scheduled follow-up date.
   final DateTime? followUpDate;
+
+  /// Optional list of recommended lab tests.
   final List<String>? labTests;
+
+  /// Optimistic-concurrency/revision version number.
   final int version;
+
+  /// Whether the prescription has been published to the patient.
   final bool isPublished;
 
+  /// Parses a [Prescription] from a backend JSON map.
   factory Prescription.fromJson(Map<String, dynamic> json) {
     final doctorJson = json['doctor'];
     final medicationsJson = json['medications'];
@@ -149,6 +192,7 @@ class Prescription {
     );
   }
 
+  /// Relative or formatted [prescribedDate] label for display.
   String get dateText {
     final now = DateTime.now();
     final diff = now.difference(prescribedDate).inDays;
@@ -160,9 +204,13 @@ class Prescription {
     return '${prescribedDate.day}/${prescribedDate.month}/${prescribedDate.year}';
   }
 
+  /// Whether a follow-up date is scheduled.
   bool get hasFollowUp => followUpDate != null;
+
+  /// Whether this prescription has expired.
   bool get isExpired => status == PrescriptionStatus.expired;
 
+  /// Returns a copy of this prescription with the given fields replaced.
   Prescription copyWith({
     String? id,
     String? doctorId,
@@ -203,6 +251,7 @@ String? _optionalString(Object? value) {
 
 Doctor _doctorFromJson(Map<String, dynamic> json) {
   final specialtyName = json['specialty']?.toString().toLowerCase();
+  // Fail fast on unrecognized specialties rather than silently defaulting.
   final specialty = DoctorSpecialty.values.firstWhere(
     (value) => value.name == specialtyName,
     orElse: () =>

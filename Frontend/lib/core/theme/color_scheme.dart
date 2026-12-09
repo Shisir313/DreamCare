@@ -5,6 +5,7 @@ import 'app_colors.dart';
 /// DermaCare Explicit Material 3 Color Schemes
 /// Built directly from brand design tokens (no ColorScheme.fromSeed).
 
+/// Explicit Material 3 light [ColorScheme] built from [AppColors] tokens.
 const ColorScheme lightColorScheme = ColorScheme(
   brightness: Brightness.light,
 
@@ -51,6 +52,7 @@ const ColorScheme lightColorScheme = ColorScheme(
   surfaceTint: Colors.transparent,
 );
 
+/// Explicit Material 3 dark [ColorScheme] built from [AppColors] tokens.
 const ColorScheme darkColorScheme = ColorScheme(
   brightness: Brightness.dark,
 

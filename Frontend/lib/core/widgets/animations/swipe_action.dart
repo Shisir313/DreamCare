@@ -63,10 +63,11 @@ class _SwipeActionCardState extends State<SwipeActionCard>
     final width = MediaQuery.of(context).size.width;
 
     setState(() {
+      // Clamp drag extent to screen width so the card cannot overshoot off-screen.
       _dragExtent = (_dragExtent + delta).clamp(-width, width);
     });
 
-    // Play swipe sound at threshold
+    // Play swipe sound once when crossing the threshold band to avoid repeated triggers.
     final progress = (_dragExtent.abs() / width);
     if (progress >= widget.threshold && progress < widget.threshold + 0.05) {
       SoundService().playSwipe();
@@ -78,7 +79,7 @@ class _SwipeActionCardState extends State<SwipeActionCard>
     final threshold = width * widget.threshold;
 
     if (_dragExtent.abs() >= threshold) {
-      // Trigger action
+      // Animate out before invoking callback only if the swiped direction has a handler.
       if (_dragExtent < 0 && widget.onSwipeLeft != null) {
         _animateOut(left: true).then((_) => widget.onSwipeLeft!());
       } else if (_dragExtent > 0 && widget.onSwipeRight != null) {
@@ -98,6 +99,7 @@ class _SwipeActionCardState extends State<SwipeActionCard>
     setState(() {
       _dragExtent = left ? -width : width;
     });
+    // Wait for the slide-out transition before triggering the action callback.
     await Future.delayed(const Duration(milliseconds: 200));
   }
 
@@ -187,7 +189,7 @@ class _SwipeActionCardState extends State<SwipeActionCard>
             ),
           ),
 
-          // Card content
+          // Card content (zero duration while dragging for 1:1 finger tracking)
           AnimatedContainer(
             duration: _isDragging
                 ? Duration.zero

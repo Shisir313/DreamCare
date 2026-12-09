@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 @pytest.fixture
 def api_client():
+    """Provide an unauthenticated DRF APIClient for endpoint tests."""
     return APIClient()
 
 

@@ -63,6 +63,7 @@ class DermaCareTextField extends StatelessWidget {
         hintText: hint,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
+        // Suppress Flutter's default counter unless an explicit maxLength is provided.
         counterText: maxLength != null ? null : '',
       ),
     );

@@ -11,11 +11,13 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated DRF APIClient."""
     return APIClient()
 
 
 @pytest.fixture
 def patient_user(db):
+    """Create and return a sample patient user."""
     return User.objects.create_user(
         email="sujana@example.com",
         password="ValidPassword123!",
@@ -26,6 +28,7 @@ def patient_user(db):
 
 @pytest.mark.django_db
 def test_jwt_token_obtain_and_refresh_cycle(api_client, patient_user):
+    """Verify obtaining JWT tokens, rotating refresh tokens, and blacklisting old ones."""
     token_url = reverse("api_v1:accounts:token_obtain_pair")
     refresh_url = reverse("api_v1:accounts:token_refresh")
 

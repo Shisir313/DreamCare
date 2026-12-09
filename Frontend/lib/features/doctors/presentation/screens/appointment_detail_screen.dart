@@ -7,7 +7,9 @@ import '../../data/repositories/appointment_repository.dart';
 import '../../data/repositories/doctor_repository.dart';
 import '../../domain/models/appointment.dart';
 
+/// Screen displaying details and actions (join, reschedule, cancel) for an appointment.
 class AppointmentDetailScreen extends StatefulWidget {
+  /// Creates an [AppointmentDetailScreen] for [appointmentId].
   const AppointmentDetailScreen({
     required this.appointmentId,
     this.appointment,
@@ -99,6 +101,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
     try {
       await _repository.cancelAppointment(
         widget.appointmentId,
+        // Supply a default reason when the patient leaves the optional field blank.
         reason: reason.isEmpty ? 'Cancelled by patient' : reason,
       );
       await _load();
@@ -113,6 +116,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
     final today = DateTime.now();
     final earliest = DateTime(today.year, today.month, today.day);
     final appointmentDate = _appointment?.dateTime ?? earliest;
+    // Clamp initialDate to today because showDatePicker asserts if initialDate < firstDate.
     final initial = appointmentDate.isBefore(earliest)
         ? earliest
         : appointmentDate;
@@ -135,6 +139,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Choose a new time'),
           content: slots
+                  // Only offer slots that are both available and backed by a server slot ID.
                   .where((slot) => slot.isAvailable && slot.id.isNotEmpty)
                   .isEmpty
               ? const Text('No available slots for this date.')

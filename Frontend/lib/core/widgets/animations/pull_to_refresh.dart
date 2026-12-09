@@ -40,6 +40,7 @@ class _AnimatedPullToRefreshState extends State<AnimatedPullToRefresh>
   }
 
   Future<void> _handleRefresh() async {
+    // Guard against concurrent refresh triggers while a refresh future is active.
     if (_isRefreshing) return;
 
     setState(() => _isRefreshing = true);
@@ -112,12 +113,14 @@ class _CustomRefreshIndicatorState extends State<CustomRefreshIndicator> {
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification is ScrollUpdateNotification) {
+          // Track overscroll offset only when scrolled to the top edge.
           if (notification.metrics.extentBefore == 0) {
             setState(() {
               _dragOffset = notification.metrics.pixels.abs();
             });
           }
         } else if (notification is ScrollEndNotification) {
+          // Trigger refresh only if pulled beyond the 100px threshold.
           if (_dragOffset > 100 && !_isRefreshing) {
             _handleRefresh();
           }
@@ -133,6 +136,7 @@ class _CustomRefreshIndicatorState extends State<CustomRefreshIndicator> {
               top: 0,
               left: 0,
               right: 0,
+              // Normalize pull distance against the 100px refresh threshold.
               child: widget.builder(context, _dragOffset / 100),
             ),
         ],

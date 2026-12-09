@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// Expression and animation states for the [DermiCharacter] mascot.
 enum DermiState {
   idle,
   talking,
@@ -88,6 +89,7 @@ class _DermiCharacterState extends State<DermiCharacter>
   }
 
   void _scheduleNextBlink() {
+    // Randomize blink intervals (2.6–4.8s) and check mounted before each state update.
     final nextBlinkMs = 2600 + math.Random().nextInt(2200);
     _blinkTimer = Timer(Duration(milliseconds: nextBlinkMs), () {
       if (!mounted) return;
@@ -112,6 +114,7 @@ class _DermiCharacterState extends State<DermiCharacter>
     if (state == DermiState.talking) {
       _mouthController.repeat(reverse: true);
     } else {
+      // Smoothly return the mouth to closed when exiting the talking state.
       _mouthController.animateTo(0, duration: const Duration(milliseconds: 150));
     }
   }
@@ -161,7 +164,7 @@ class _DermiCharacterState extends State<DermiCharacter>
               math.sin(_sproutController.value * math.pi * 2) * 0.12;
           final mouthOpen = _mouthController.value;
 
-          // Squish scale: compress then bounce out
+          // Squish scale: expand horizontally as vertical scale compresses to preserve volume.
           double scaleX = 1.0;
           double scaleY = 1.0;
           if (_isTappedSquishing) {
@@ -703,6 +706,7 @@ class DermiAvatar extends StatelessWidget {
           ],
         ),
         child: ClipOval(
+          // Zoom and shift downward slightly so the mascot's face fills the circular frame.
           child: Transform.scale(
             scale: 1.35,
             alignment: const Alignment(0, 0.15),

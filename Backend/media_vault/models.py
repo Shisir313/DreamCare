@@ -8,6 +8,8 @@ from core.models import CoreBaseModel
 
 
 class PhotoAngle(models.TextChoices):
+    """Supported facial capture angles for clinical skin tracking."""
+
     FRONT = "front", "Front Facing"
     LEFT = "left", "Left Profile (45°/90°)"
     RIGHT = "right", "Right Profile (45°/90°)"
@@ -44,6 +46,7 @@ class FacePhoto(CoreBaseModel):
         ordering = ["-created_at"]
 
     def __str__(self):
+        """Return a readable identifier with owner email, angle, and photo ID."""
         return f"FacePhoto({self.user.email}, {self.angle}, {self.id})"
 
 
@@ -85,5 +88,6 @@ class PhotoAccessAuditLog(CoreBaseModel):
         ordering = ["-accessed_at"]
 
     def __str__(self):
+        """Return a readable summary of who accessed which photo and when."""
         actor_email = self.actor.email if self.actor else "System"
         return f"Audit: {actor_email} ({self.actor_role}) accessed photo {self.photo.id} at {self.accessed_at}"

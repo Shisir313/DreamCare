@@ -12,6 +12,8 @@ from prescriptions.models import (
 
 
 class MedicationSerializer(serializers.Serializer):
+    """Serializer for an individual medication entry inside a prescription."""
+
     name = serializers.CharField(max_length=255)
     dosage = serializers.CharField(max_length=100)
     frequency = serializers.CharField(max_length=100)
@@ -57,10 +59,13 @@ class PrescriptionSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.DateTimeField())
     def get_prescribedDate(self, obj: Prescription):
+        """Return publication timestamp, falling back to creation time for drafts."""
         return obj.published_at or obj.created_at
 
 
 class CreatePrescriptionRequestSerializer(serializers.Serializer):
+    """Request payload for creating a new prescription."""
+
     patient_id = serializers.UUIDField()
     appointment_id = serializers.UUIDField(required=False, allow_null=True)
     diagnosis = serializers.CharField(max_length=255)
@@ -73,6 +78,8 @@ class CreatePrescriptionRequestSerializer(serializers.Serializer):
 
 
 class AmendPrescriptionRequestSerializer(serializers.Serializer):
+    """Request payload for creating a versioned amendment to an existing prescription."""
+
     diagnosis = serializers.CharField(max_length=255, required=False)
     medications = MedicationSerializer(many=True, required=False)
     instructions = serializers.CharField(required=False, allow_blank=True)
@@ -83,6 +90,8 @@ class AmendPrescriptionRequestSerializer(serializers.Serializer):
 
 
 class WeeklyCheckInSubmissionSerializer(serializers.Serializer):
+    """Request payload for submitting a weekly skin progress check-in."""
+
     week_number = serializers.IntegerField(min_value=1, max_value=4)
     front_photo_id = serializers.UUIDField(required=False, allow_null=True)
     left_photo_id = serializers.UUIDField(required=False, allow_null=True)
@@ -120,24 +129,30 @@ class WeeklyCheckInSerializer(serializers.ModelSerializer):
         ]
 
     def _get_photo_url(self, photo):
+        """Generate a short-lived (15-minute) signed URL for private check-in photos."""
         if not photo or not photo.image_file:
             return None
         return generate_signed_photo_url(photo, actor=photo.user, expires_in_seconds=900)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_frontPhotoUrl(self, obj: WeeklyCheckIn):
+        """Return signed URL for the front-facing check-in photo."""
         return self._get_photo_url(obj.front_photo)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_leftPhotoUrl(self, obj: WeeklyCheckIn):
+        """Return signed URL for the left-profile check-in photo."""
         return self._get_photo_url(obj.left_photo)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_rightPhotoUrl(self, obj: WeeklyCheckIn):
+        """Return signed URL for the right-profile check-in photo."""
         return self._get_photo_url(obj.right_photo)
 
 
 class WeeklyCheckInStatusOverviewSerializer(serializers.Serializer):
+    """Overview of unlock status and submission state for a single check-in week."""
+
     weekNumber = serializers.IntegerField()
     isUnlocked = serializers.BooleanField()
     unlockDate = serializers.DateField()
@@ -146,4 +161,6 @@ class WeeklyCheckInStatusOverviewSerializer(serializers.Serializer):
 
 
 class ReviewCheckInRequestSerializer(serializers.Serializer):
+    """Request payload for a dermatologist's clinical feedback on a check-in."""
+
     feedback = serializers.CharField()

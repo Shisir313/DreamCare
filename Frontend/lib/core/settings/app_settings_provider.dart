@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../storage/local_storage_service.dart';
 import '../utils/constants.dart';
 
+/// Immutable snapshot of user-configurable app preferences.
 class AppSettings {
   const AppSettings({
     this.notificationsEnabled = true,
@@ -20,6 +21,7 @@ class AppSettings {
   final bool prescriptionRemindersEnabled;
   final bool darkMode;
 
+  /// Hydrates settings from [LocalStorageService], defaulting unset flags.
   factory AppSettings.fromStorage(LocalStorageService storage) {
     return AppSettings(
       notificationsEnabled:
@@ -36,6 +38,7 @@ class AppSettings {
     );
   }
 
+  /// Returns a copy of these settings with the given fields overridden.
   AppSettings copyWith({
     bool? notificationsEnabled,
     bool? pushNotificationsEnabled,
@@ -59,16 +62,19 @@ class AppSettings {
   }
 }
 
+/// Provides the reactive [AppSettings] state backed by [LocalStorageService].
 final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(
   AppSettingsNotifier.new,
 );
 
+/// Manages persistence and updates for [AppSettings].
 class AppSettingsNotifier extends Notifier<AppSettings> {
   @override
   AppSettings build() {
     return AppSettings.fromStorage(ref.read(localStorageServiceProvider));
   }
 
+  /// Persists and updates the master notifications toggle.
   Future<void> setNotificationsEnabled(bool value) {
     return _save(
       StorageKeys.notificationsEnabled,
@@ -77,6 +83,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  /// Persists and updates push notification delivery preference.
   Future<void> setPushNotificationsEnabled(bool value) {
     return _save(
       StorageKeys.pushNotificationsEnabled,
@@ -85,6 +92,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  /// Persists and updates email notification delivery preference.
   Future<void> setEmailNotificationsEnabled(bool value) {
     return _save(
       StorageKeys.emailNotificationsEnabled,
@@ -93,6 +101,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  /// Persists and updates appointment reminder preference.
   Future<void> setAppointmentRemindersEnabled(bool value) {
     return _save(
       StorageKeys.appointmentRemindersEnabled,
@@ -101,6 +110,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  /// Persists and updates prescription reminder preference.
   Future<void> setPrescriptionRemindersEnabled(bool value) {
     return _save(
       StorageKeys.prescriptionRemindersEnabled,
@@ -109,6 +119,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  /// Persists and updates dark mode preference.
   Future<void> setDarkMode(bool value) {
     return _save(
       StorageKeys.isDarkMode,
@@ -117,6 +128,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  /// Restores all preferences to their default values in storage and state.
   Future<void> resetPreferences() async {
     const defaults = AppSettings();
     final storage = ref.read(localStorageServiceProvider);

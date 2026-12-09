@@ -15,6 +15,7 @@ from consultations.views import (
     RescheduleAppointmentView,
 )
 
+# Namespace for reverse URL lookups across consultation endpoints.
 app_name = "consultations"
 
 urlpatterns = [

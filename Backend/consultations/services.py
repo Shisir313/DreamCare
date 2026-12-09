@@ -69,6 +69,7 @@ def book_appointment(
         status=AppointmentStatus.CONFIRMED,
         appointment_type=appointment_type,
         fee_paisa=(
+            # Free trial memberships cover the consultation without charging a fee
             0
             if membership.plan.code == PlanCode.FREE_TRIAL
             else slot.dermatologist.consultation_fee_paisa
@@ -165,6 +166,7 @@ def reschedule_appointment(
         raise ValidationError({"slot": ["Selected time slot is already booked."]})
 
     if new_slot.dermatologist_id != appointment.dermatologist_id:
+        # Restrict rescheduling to the same doctor to avoid fee/entitlement discrepancies
         raise ValidationError({"slot": ["Rescheduling must be with the same dermatologist."]})
 
     # Free old slot, claim new slot
@@ -220,7 +222,7 @@ def generate_video_token_for_appointment(appointment_id, user) -> dict:
         appointment.status = AppointmentStatus.IN_PROGRESS
         appointment.save(update_fields=["status", "updated_at"])
 
-    # UID: integer hash of user UUID
+    # Agora RTC requires a bounded positive integer UID rather than a UUID string
     uid = abs(hash(str(user.id))) % 10000000
 
     app_id = getattr(settings, "AGORA_APP_ID", "test_agora_app_id_dermacare")
@@ -232,6 +234,7 @@ def generate_video_token_for_appointment(appointment_id, user) -> dict:
         channel_name=appointment.room_channel,
         uid=uid,
         expire_seconds=3600,
+        # Role 1 grants publisher privileges so both patient and doctor can stream audio/video
         role=1,
     )
 

@@ -42,13 +42,16 @@ class PrescriptionListCreateView(APIView):
         tags=["Prescriptions"],
     )
     def get(self, request):
+        """Return prescriptions authored by the dermatologist or published to the patient."""
         if request.user.role == UserRole.DERMATOLOGIST and hasattr(
             request.user, "dermatologist_profile"
         ):
+            # Authors can view both their drafts and published prescriptions.
             qs = Prescription.objects.filter(
                 dermatologist=request.user.dermatologist_profile
             ).select_related("dermatologist__user", "patient")
         else:
+            # Patients only see finalized, published prescriptions.
             qs = Prescription.objects.filter(
                 patient=request.user,
                 is_published=True,
@@ -64,6 +67,7 @@ class PrescriptionListCreateView(APIView):
         tags=["Prescriptions"],
     )
     def post(self, request):
+        """Create a new prescription (draft or immediately published) for a patient."""
         serializer = CreatePrescriptionRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -100,6 +104,7 @@ class PrescriptionDetailView(APIView):
         tags=["Prescriptions"],
     )
     def get(self, request, prescription_id):
+        """Retrieve a single prescription if authorized and log patient read access."""
         try:
             prescription = Prescription.objects.select_related(
                 "dermatologist__user", "patient"
@@ -115,7 +120,7 @@ class PrescriptionDetailView(APIView):
         if not (is_patient or is_doctor or request.user.is_staff):
             raise PermissionDenied("You are not authorized to view this prescription.")
 
-        # Audit log patient access
+        # Audit log patient access (clinical authors and staff are excluded from patient-read logs)
         if is_patient:
             log_prescription_access(prescription=prescription, user=request.user, request=request)
 
@@ -135,6 +140,7 @@ class PublishPrescriptionView(APIView):
         tags=["Prescriptions"],
     )
     def post(self, request, prescription_id):
+        """Publish a draft prescription, locking its clinical fields."""
         try:
             prescription = publish_prescription(
                 prescription_id=prescription_id,
@@ -161,6 +167,7 @@ class AmendPrescriptionView(APIView):
         tags=["Prescriptions"],
     )
     def post(self, request, prescription_id):
+        """Create a new versioned amendment superseding the specified prescription."""
         serializer = AmendPrescriptionRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -193,6 +200,7 @@ class WeeklyCheckInStatusView(APIView):
         tags=["Check-ins"],
     )
     def get(self, request):
+        """Return the 4-week check-in unlock schedule for the authenticated patient."""
         schedule = get_weekly_checkin_schedule(user=request.user)
         return Response(
             WeeklyCheckInStatusOverviewSerializer(schedule, many=True).data,
@@ -213,6 +221,7 @@ class WeeklyCheckInSubmitView(APIView):
         tags=["Check-ins"],
     )
     def post(self, request):
+        """Submit photos and notes for an unlocked weekly check-in."""
         serializer = WeeklyCheckInSubmissionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -245,6 +254,8 @@ class WeeklyCheckInHistoryView(APIView):
         tags=["Check-ins"],
     )
     def get(self, request):
+        """List all previously submitted weekly check-ins for the authenticated patient."""
+        # Query directly without active-membership gating so history stays accessible post-expiry.
         checkins = WeeklyCheckIn.objects.filter(patient=request.user).order_by("week_number")
         return Response(
             WeeklyCheckInSerializer(checkins, many=True).data, status=status.HTTP_200_OK
@@ -264,6 +275,7 @@ class ReviewCheckInView(APIView):
         tags=["Check-ins"],
     )
     def post(self, request, checkin_id):
+        """Submit dermatologist clinical feedback on a patient's weekly check-in."""
         serializer = ReviewCheckInRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 

@@ -29,6 +29,7 @@ from memberships.services import grant_free_trial, seed_default_plans
 
 @pytest.fixture
 def patient_user(db):
+    """Create a patient user with an active Terms of Service consent record."""
     user = User.objects.create_user(
         email="sujana_m6@example.com",
         password="ValidPassword123!",
@@ -56,6 +57,7 @@ def patient_user(db):
 
 @pytest.fixture
 def active_membership(patient_user):
+    """Create an active Basic membership with one remaining consultation."""
     seed_default_plans()
     basic_plan = Plan.objects.get(code=PlanCode.BASIC)
     now = timezone.now()
@@ -72,6 +74,7 @@ def active_membership(patient_user):
 
 @pytest.fixture
 def doctor_user(db):
+    """Create a user account with the dermatologist role."""
     user = User.objects.create_user(
         email="dr_anjali@dermacare.np",
         password="DoctorPassword123!",
@@ -84,6 +87,7 @@ def doctor_user(db):
 
 @pytest.fixture
 def verified_doctor(doctor_user):
+    """Create a verified dermatologist profile linked to doctor_user."""
     return DermatologistProfile.objects.create(
         user=doctor_user,
         nmc_number="NMC-12345",
@@ -102,6 +106,7 @@ def verified_doctor(doctor_user):
 
 @pytest.fixture
 def unverified_doctor(db):
+    """Create an unverified dermatologist profile to verify listing exclusion."""
     user = User.objects.create_user(
         email="dr_unverified@dermacare.np",
         password="DoctorPassword123!",
@@ -117,6 +122,7 @@ def unverified_doctor(db):
 
 @pytest.fixture
 def slot(verified_doctor):
+    """Create an unbooked 30-minute availability slot for tomorrow morning."""
     tomorrow = timezone.now() + timedelta(days=1)
     slot_start = tomorrow.replace(hour=10, minute=0, second=0, microsecond=0)
     slot_end = slot_start + timedelta(minutes=30)
@@ -129,6 +135,7 @@ def slot(verified_doctor):
 
 @pytest.mark.django_db
 def test_doctor_listing_shows_only_verified_dermatologists(verified_doctor, unverified_doctor):
+    """Ensure the public doctor list excludes unverified dermatologists."""
     client = APIClient()
     response = client.get("/api/v1/consultations/doctors/")
     assert response.status_code == 200
@@ -142,6 +149,7 @@ def test_doctor_listing_shows_only_verified_dermatologists(verified_doctor, unve
 
 @pytest.mark.django_db
 def test_doctor_slots_listing(verified_doctor, slot):
+    """Ensure available slots are returned with local time range formatting."""
     client = APIClient()
     local_date = timezone.localtime(slot.start_time).strftime("%Y-%m-%d")
     response = client.get(
@@ -158,6 +166,7 @@ def test_doctor_slots_listing(verified_doctor, slot):
 
 @pytest.mark.django_db
 def test_book_appointment_consumes_entitlement(patient_user, active_membership, slot):
+    """Verify booking confirms the appointment, locks the slot, and decrements entitlement."""
     appointment = book_appointment(
         patient=patient_user,
         slot_id=slot.id,
@@ -176,6 +185,7 @@ def test_book_appointment_consumes_entitlement(patient_user, active_membership, 
 
 @pytest.mark.django_db
 def test_free_trial_allows_appointment_booking_without_payment(patient_user, slot):
+    """Verify free trial bookings set fee_paisa to zero and consume trial credits."""
     trial = grant_free_trial(patient_user)
 
     appointment = book_appointment(
@@ -246,6 +256,7 @@ def test_concurrency_no_double_booking(patient_user, active_membership, slot):
 
 @pytest.mark.django_db
 def test_cancel_appointment_restores_entitlement(patient_user, active_membership, slot):
+    """Verify cancelling >= 2 hours before start frees the slot and restores entitlement."""
     appointment = book_appointment(patient=patient_user, slot_id=slot.id)
     active_membership.refresh_from_db()
     assert active_membership.consultations_remaining == 0
@@ -268,6 +279,7 @@ def test_cancel_appointment_restores_entitlement(patient_user, active_membership
 
 @pytest.mark.django_db
 def test_reschedule_appointment(patient_user, active_membership, verified_doctor, slot):
+    """Verify rescheduling releases the old slot and marks the new slot as booked."""
     appointment = book_appointment(patient=patient_user, slot_id=slot.id)
 
     # Create second slot with same doctor
@@ -294,6 +306,7 @@ def test_reschedule_appointment(patient_user, active_membership, verified_doctor
 
 @pytest.mark.django_db
 def test_video_token_join_window_guard(patient_user, active_membership, slot):
+    """Verify video token generation is blocked outside the 15-minute pre-start join window."""
     appointment = book_appointment(patient=patient_user, slot_id=slot.id)
 
     # Slot is tomorrow -> current time is way too early

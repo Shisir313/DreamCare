@@ -16,11 +16,13 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated DRF test client."""
     return APIClient()
 
 
 @pytest.fixture
 def user(db):
+    """Create a standard patient user for consent endpoint tests."""
     return User.objects.create_user(
         email="patient@example.com",
         password="Password123!",
@@ -30,23 +32,27 @@ def user(db):
 
 @pytest.fixture
 def policies(db):
+    """Seed and return the default active consent policies."""
     initialize_default_policies()
     return ConsentPolicy.objects.filter(is_active=True)
 
 
 @pytest.mark.django_db
 def test_list_active_policies_anonymous(api_client, policies):
+    """Verify anonymous callers receive active policies marked as unaccepted."""
     url = reverse("api_v1:consent:list_policies")
     response = api_client.get(url)
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert len(data) >= 4
+    # Anonymous callers have no user record, so every policy must report is_accepted=False.
     for policy in data:
         assert policy["is_accepted"] is False
 
 
 @pytest.mark.django_db
 def test_accept_policies_hashes_ip_and_user_agent(api_client, user, policies):
+    """Verify policy acceptance grants compliance and stores SHA-256 IP/UA hashes."""
     api_client.force_authenticate(user=user)
     accept_url = reverse("api_v1:consent:accept_consent")
 

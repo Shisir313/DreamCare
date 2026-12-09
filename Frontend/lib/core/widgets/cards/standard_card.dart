@@ -23,6 +23,7 @@ class StandardCard extends StatelessWidget {
       margin: margin,
       child: InkWell(
         onTap: onTap,
+        // Match InkWell splash clipping to the card's rounded corners.
         borderRadius: BorderRadius.circular(AppRadius.medium),
         child: Padding(
           padding: padding ?? const EdgeInsets.all(AppSpacing.md),

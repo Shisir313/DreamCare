@@ -18,6 +18,7 @@ class KhaltiGatewayAdapter(BasePaymentGateway):
     """Adapter for Khalti ePayment v2 sandbox and production API."""
 
     def __init__(self):
+        """Load Khalti secret key and select sandbox or production endpoints."""
         # Defaults to official Khalti test merchant key
         self.secret_key = getattr(
             settings, "KHALTI_SECRET_KEY", "live_secret_key_68791341fdd94846a146f0457ff7b455"
@@ -80,6 +81,7 @@ class KhaltiGatewayAdapter(BasePaymentGateway):
     ) -> PaymentVerificationResult:
         """Call Khalti lookup endpoint using pidx."""
         pidx = attempt.attempt_reference
+        # Allow webhook/callback payload to supply pidx explicitly when available
         if callback_payload and "pidx" in callback_payload:
             pidx = callback_payload["pidx"]
 
@@ -113,6 +115,7 @@ class KhaltiGatewayAdapter(BasePaymentGateway):
             verified_paisa = int(res_data.get("total_amount", attempt.amount_paisa))
             tx_id = res_data.get("transaction_id")
 
+            # Reject partial or tampered payments whose settled total differs from the attempt amount
             if verified_paisa != attempt.amount_paisa:
                 return PaymentVerificationResult(
                     is_successful=False,

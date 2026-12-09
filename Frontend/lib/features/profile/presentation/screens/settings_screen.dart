@@ -13,8 +13,9 @@ import '../../../../core/utils/result.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../auth/presentation/providers/auth_provider_simple.dart';
 
-/// Settings screen
+/// Manages notification, appearance, privacy/data export, and account settings.
 class SettingsScreen extends ConsumerStatefulWidget {
+  /// Creates a [SettingsScreen].
   const SettingsScreen({super.key});
 
   @override
@@ -50,6 +51,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!mounted) return;
     final settings = ref.read(appSettingsProvider);
     try {
+      // Push notifications are only active when both the master toggle and push toggle are on.
       await NotificationService().setEnabled(
         settings.notificationsEnabled && settings.pushNotificationsEnabled,
       );
@@ -72,6 +74,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!mounted) return;
     final settings = ref.read(appSettingsProvider);
     try {
+      // Push notifications are only active when both the master toggle and push toggle are on.
       await NotificationService().setEnabled(
         settings.notificationsEnabled && settings.pushNotificationsEnabled,
       );
@@ -202,6 +205,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await Clipboard.setData(
         ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)),
       );
+      // Copy formatted JSON to clipboard so users can paste or save their export.
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

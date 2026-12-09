@@ -4,6 +4,7 @@ from django.urls import path
 
 from consent.views import AcceptConsentView, ConsentStatusView, ListPoliciesView
 
+# Namespace used under the versioned API router (e.g., api_v1:consent:list_policies).
 app_name = "consent"
 
 urlpatterns = [

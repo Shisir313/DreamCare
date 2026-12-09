@@ -11,7 +11,9 @@ import '../../../prescriptions/domain/models/prescription.dart';
 import '../../data/repositories/appointment_repository.dart';
 import '../../domain/models/appointment.dart';
 
+/// Doctor workspace screen for managing appointments, availability slots, and prescriptions.
 class DoctorDashboardScreen extends ConsumerStatefulWidget {
+  /// Creates a [DoctorDashboardScreen].
   const DoctorDashboardScreen({super.key});
 
   @override
@@ -94,6 +96,7 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen>
       time.hour,
       time.minute,
     );
+    // Consultation slots are fixed at 30-minute intervals.
     final end = start.add(const Duration(minutes: 30));
 
     try {
@@ -377,6 +380,7 @@ class _CreatePrescriptionDialogState
               'medications': [
                 {
                   'name': _medNameController.text.trim(),
+                  // Provide standard defaults when optional prescription fields are left blank.
                   'dosage': _dosageController.text.trim().isEmpty
                       ? 'As directed'
                       : _dosageController.text.trim(),
@@ -392,6 +396,7 @@ class _CreatePrescriptionDialogState
               'publish_now': true,
             },
           );
+      // Return true so the dashboard refreshes the prescriptions list.
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;

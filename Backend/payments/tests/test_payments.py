@@ -32,11 +32,13 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated DRF APIClient instance."""
     return APIClient()
 
 
 @pytest.fixture
 def user(db):
+    """Create a test user with mandatory consent records and seeded membership plans."""
     user = User.objects.create_user(
         email="sujana@example.com",
         password="Password123!",
@@ -46,6 +48,7 @@ def user(db):
     initialize_default_policies()
     seed_default_plans()
 
+    # Membership creation requires all mandatory consent policies to be accepted
     for p in ConsentPolicy.objects.filter(is_mandatory=True):
         ConsentRecord.objects.create(
             user=user,
@@ -59,11 +62,13 @@ def user(db):
 
 @pytest.fixture
 def pending_membership(user):
+    """Create a pending BASIC membership for the test user."""
     return create_pending_membership(user, PlanCode.BASIC)
 
 
 @pytest.mark.django_db
 def test_create_order_with_idempotency_key(api_client, user, pending_membership):
+    """Verify order creation derives plan price and replays return the same order."""
     api_client.force_authenticate(user=user)
     url = reverse("api_v1:payments:create_order")
 
@@ -90,6 +95,7 @@ def test_create_order_with_idempotency_key(api_client, user, pending_membership)
 
 @pytest.mark.django_db
 def test_esewa_initiate_generates_valid_hmac_signature(user, pending_membership):
+    """Verify eSewa checkout initiation produces a valid HMAC-SHA256 form signature."""
     order = create_payment_order(
         user=user,
         amount_paisa=39900,
@@ -121,6 +127,7 @@ def test_esewa_initiate_generates_valid_hmac_signature(user, pending_membership)
 
 @pytest.mark.django_db
 def test_khalti_initiate_failure_does_not_return_mock_checkout(user, pending_membership):
+    """Verify Khalti network failure raises ValidationError instead of returning a mock URL."""
     order = create_payment_order(
         user=user,
         amount_paisa=39900,
@@ -138,6 +145,7 @@ def test_khalti_initiate_failure_does_not_return_mock_checkout(user, pending_mem
 
 @pytest.mark.django_db
 def test_server_to_server_esewa_verification_and_activation(user, pending_membership):
+    """Verify S2S eSewa confirmation marks order paid and activates membership entitlements."""
     order = create_payment_order(
         user=user,
         amount_paisa=39900,
@@ -182,6 +190,7 @@ def test_server_to_server_esewa_verification_and_activation(user, pending_member
 
 @pytest.mark.django_db
 def test_anti_fraud_amount_tampering_rejected(user, pending_membership):
+    """Verify mismatched gateway-settled amount fails verification and leaves membership pending."""
     order = create_payment_order(
         user=user,
         amount_paisa=39900,
@@ -223,6 +232,7 @@ def test_anti_fraud_amount_tampering_rejected(user, pending_membership):
 
 @pytest.mark.django_db
 def test_replay_protection_is_safe_and_idempotent(user, pending_membership):
+    """Verify repeated verification of a settled attempt is idempotent and does not double entitlements."""
     order = create_payment_order(user=user, amount_paisa=39900, membership=pending_membership)
     initiate_data = initiate_payment_checkout(
         order=order, gateway_name=GatewayChoice.ESEWA, return_url="test"

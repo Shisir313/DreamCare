@@ -8,6 +8,7 @@ import '../../data/repositories/prescriptions_repository.dart';
 
 /// Prescriptions list screen
 class PrescriptionsListScreen extends ConsumerStatefulWidget {
+  /// Creates a [PrescriptionsListScreen].
   const PrescriptionsListScreen({super.key});
 
   @override
@@ -37,6 +38,7 @@ class _PrescriptionsListScreenState
       final prescriptions = await ref
           .read(prescriptionsRepositoryProvider)
           .getPrescriptions(status: _selectedStatus);
+      // Guard against state updates if the user navigated away while loading.
       if (!mounted) return;
       setState(() {
         _prescriptions = prescriptions;

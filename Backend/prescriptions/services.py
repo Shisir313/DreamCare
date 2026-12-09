@@ -48,6 +48,7 @@ def create_prescription(
         raise ValidationError({"doctor": ["Dermatologist profile not found."]}) from exc
 
     if not doctor_profile.is_verified:
+        # Regulatory gate: unverified doctors cannot issue clinical prescriptions.
         raise ValidationError(
             {"doctor": ["Only administratively verified dermatologists can issue prescriptions."]}
         )
@@ -91,6 +92,7 @@ def publish_prescription(prescription_id, doctor_user) -> Prescription:
         raise PermissionDenied("Only the authoring dermatologist can publish this prescription.")
 
     if prescription.is_published:
+        # Idempotent: already-published records remain locked at their original timestamp.
         return prescription
 
     prescription.is_published = True
@@ -107,6 +109,7 @@ def amend_prescription(
     publish_now: bool = True,
 ) -> Prescription:
     """Create a versioned amendment (v+1) of an existing published prescription."""
+    # Lock the parent row to prevent concurrent amendments from racing on version numbers.
     original = Prescription.objects.select_for_update().get(id=prescription_id)
     if original.dermatologist.user_id != doctor_user.id and not doctor_user.is_staff:
         raise PermissionDenied("Only the authoring dermatologist can amend this prescription.")
@@ -149,6 +152,7 @@ def log_prescription_access(
     prescription: Prescription, user: User, request
 ) -> PrescriptionAccessAuditLog:
     """Audit log every patient or clinical access to a prescription."""
+    # Use the first X-Forwarded-For hop when behind a proxy; hash IP/UA to avoid storing raw PII.
     ip = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip() or request.META.get(
         "REMOTE_ADDR", ""
     )
@@ -164,6 +168,7 @@ def log_prescription_access(
 
 def get_weekly_checkin_schedule(user: User) -> list[dict]:
     """Calculate 4-week unlock schedule and status in Asia/Kathmandu."""
+    # Fall back to the latest expired membership so patients can still inspect past schedules.
     membership = get_active_membership_with_expiry_check(user) or (
         Membership.objects.filter(user=user, status=MembershipStatus.EXPIRED)
         .order_by("-created_at")
@@ -225,6 +230,7 @@ def submit_weekly_checkin(
     # Consume entitlement
     consume_checkin_entitlement(user=user)
 
+    # Scope photo lookups to the submitting user so another patient's photo ID cannot be attached.
     front_photo = (
         FacePhoto.objects.filter(id=front_photo_id, user=user).first() if front_photo_id else None
     )
@@ -263,6 +269,7 @@ def review_weekly_checkin(checkin_id, doctor_user, feedback: str) -> WeeklyCheck
         raise PermissionDenied("Only registered dermatologists can review check-ins.") from exc
 
     if not doctor_profile.is_verified:
+        # Regulatory gate: unverified doctors cannot issue clinical prescriptions.
         raise ValidationError({"doctor": ["Only verified dermatologists can review check-ins."]})
 
     checkin = WeeklyCheckIn.objects.get(id=checkin_id)

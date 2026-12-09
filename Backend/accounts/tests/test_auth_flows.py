@@ -20,11 +20,13 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated DRF APIClient."""
     return APIClient()
 
 
 @pytest.fixture
 def existing_user(db):
+    """Create and return a baseline patient user for auth flow tests."""
     return User.objects.create_user(
         email="existing@example.com",
         password="ValidPassword123!",
@@ -35,6 +37,7 @@ def existing_user(db):
 
 @pytest.mark.django_db
 def test_patient_registration_success(api_client):
+    """Verify patient registration creates a patient user, JWT pair, and 30-day free trial."""
     url = reverse("api_v1:accounts:register")
     payload = {
         "email": "sujana@example.com",
@@ -63,6 +66,7 @@ def test_patient_registration_success(api_client):
 
 @pytest.mark.django_db
 def test_registration_with_phone_only_generates_internal_email(api_client):
+    """Verify phone-only registration synthesizes an internal @dermacare.np email."""
     url = reverse("api_v1:accounts:register")
     payload = {
         "phone": "9812345678",
@@ -78,6 +82,7 @@ def test_registration_with_phone_only_generates_internal_email(api_client):
 
 @pytest.mark.django_db
 def test_duplicate_registration_fails(api_client, existing_user):
+    """Verify registering with an already-used email returns a validation error."""
     url = reverse("api_v1:accounts:register")
     response = api_client.post(
         url,
@@ -94,6 +99,7 @@ def test_duplicate_registration_fails(api_client, existing_user):
 
 @pytest.mark.django_db
 def test_registration_allows_duplicate_names(api_client, existing_user):
+    """Verify display names are not required to be unique across accounts."""
     response = api_client.post(
         reverse("api_v1:accounts:register"),
         {
@@ -111,6 +117,7 @@ def test_registration_allows_duplicate_names(api_client, existing_user):
 
 @pytest.mark.django_db
 def test_duplicate_registration_returns_phone_field_error(api_client, existing_user):
+    """Verify registering with an already-used phone returns a phone-specific field error."""
     response = api_client.post(
         reverse("api_v1:accounts:register"),
         {
@@ -130,6 +137,7 @@ def test_duplicate_registration_returns_phone_field_error(api_client, existing_u
 
 @pytest.mark.django_db
 def test_registration_rejects_password_shorter_than_eight_characters(api_client):
+    """Verify registration enforces password length, digit, and special-character rules."""
     response = api_client.post(
         reverse("api_v1:accounts:register"),
         {
@@ -151,6 +159,7 @@ def test_registration_rejects_password_shorter_than_eight_characters(api_client)
 
 @pytest.mark.django_db
 def test_login_with_phone_and_email(api_client, existing_user):
+    """Verify login succeeds with either email or phone number."""
     login_url = reverse("api_v1:accounts:login")
 
     # 1. Login with email
@@ -174,6 +183,7 @@ def test_login_with_phone_and_email(api_client, existing_user):
 
 @pytest.mark.django_db
 def test_logout_blacklists_token(api_client, existing_user):
+    """Verify logout blacklists the refresh token so it cannot be reused."""
     login_url = reverse("api_v1:accounts:login")
     login_resp = api_client.post(
         login_url,
@@ -195,6 +205,7 @@ def test_logout_blacklists_token(api_client, existing_user):
 
 @pytest.mark.django_db
 def test_get_and_patch_current_user_profile(api_client, existing_user):
+    """Verify authenticated user can retrieve and partially update their profile."""
     login_url = reverse("api_v1:accounts:login")
     tokens = api_client.post(
         login_url,
@@ -223,6 +234,7 @@ def test_get_and_patch_current_user_profile(api_client, existing_user):
 
 @pytest.mark.django_db
 def test_authenticated_user_can_upload_and_view_private_profile_photo(api_client, existing_user):
+    """Verify profile photo upload strips EXIF, streams to owner, and isolates other users."""
     photo_url = reverse("api_v1:accounts:profile_photo")
     api_client.force_authenticate(user=existing_user)
 
@@ -247,6 +259,7 @@ def test_authenticated_user_can_upload_and_view_private_profile_photo(api_client
 
     existing_user.refresh_from_db()
     saved_image = Image.open(existing_user.profile_photo.path)
+    # Privacy requirement: uploaded photos must have all EXIF metadata stripped.
     assert len(saved_image.getexif()) == 0
 
     stream_response = api_client.get(data["profile_photo_url"])
@@ -261,11 +274,13 @@ def test_authenticated_user_can_upload_and_view_private_profile_photo(api_client
     )
     other_client = APIClient()
     other_client.force_authenticate(user=another_user)
+    # Endpoint is scoped to request.user, so another user without a photo gets 404.
     assert other_client.get(photo_url).status_code == status.HTTP_404_NOT_FOUND
 
 
 @pytest.mark.django_db
 def test_change_password(api_client, existing_user):
+    """Verify password change validates current password, strength rules, and new login."""
     login_url = reverse("api_v1:accounts:login")
     tokens = api_client.post(
         login_url,
@@ -317,6 +332,7 @@ def test_change_password(api_client, existing_user):
 
 @pytest.mark.django_db
 def test_password_reset_flow(api_client, existing_user):
+    """Verify password reset with a generated 6-digit code updates the user's password."""
     token = request_password_reset("existing@example.com")
     assert token is not None
 

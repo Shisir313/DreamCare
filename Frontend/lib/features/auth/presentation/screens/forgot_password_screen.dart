@@ -8,7 +8,9 @@ import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/inputs/phone_field.dart';
 import '../providers/auth_provider_simple.dart';
 
+/// Screen for requesting a password-reset SMS code by phone number.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
+  /// Creates a [ForgotPasswordScreen].
   const ForgotPasswordScreen({super.key});
 
   @override
@@ -40,6 +42,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     result.fold(
       onSuccess: (_) {
+        // Forward the cleaned phone number so ResetPasswordScreen can submit it with the code.
         context.push('/reset-password', extra: phone);
       },
       onError: (failure) {

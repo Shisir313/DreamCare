@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 
-/// About screen
+/// Displays Dreamcare app information, version, and feature overview.
 class AboutScreen extends StatelessWidget {
+  /// Creates an [AboutScreen].
   const AboutScreen({super.key});
 
   @override

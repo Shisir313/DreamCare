@@ -12,8 +12,10 @@ class StandardResultsSetPagination(PageNumberPagination):
     max_page_size = 100
 
     def get_paginated_response(self, data):
+        """Return paginated response with total counts and current/total page metadata."""
         return Response(
             {
+                # Expose page counts alongside cursor links so clients can render page indicators.
                 "count": self.page.paginator.count,
                 "total_pages": self.page.paginator.num_pages,
                 "current_page": self.page.number,

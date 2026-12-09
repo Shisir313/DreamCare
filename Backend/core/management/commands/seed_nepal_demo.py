@@ -42,10 +42,13 @@ from routines.services import (
 
 
 class Command(BaseCommand):
+    """Django management command to idempotently seed Nepal clinical demo data."""
+
     help = "Seed realistic Nepal clinical demo data matching product personas and Flutter frontend."
 
     @transaction.atomic
     def handle(self, *args, **options):
+        """Populate baseline plans, rules, policies, doctors, slots, and patient personas atomically."""
         self.stdout.write("Starting DermaCare Nepal demo database seeding...")
 
         # 1. Seed Plans & Recommendation Rules
@@ -102,6 +105,7 @@ class Command(BaseCommand):
                 "is_email_verified": True,
             },
         )
+        # Always re-apply the demo password via set_password so re-seeding keeps credentials predictable.
         admin_user.set_password("AdminPassword123!")
         admin_user.save()
 
@@ -117,6 +121,7 @@ class Command(BaseCommand):
                 "experience_years": 12,
                 "rating": 4.85,
                 "total_reviews": 156,
+                # Fees are stored in paisa (1 NPR = 100 paisa) to avoid floating-point rounding issues.
                 "consultation_fee_paisa": 150000,
                 "hospital": "Nepal Mediciti Hospital",
                 "about": "Specialized in acne treatment, skin allergies, and cosmetic dermatology.",
@@ -222,7 +227,7 @@ class Command(BaseCommand):
         sujana.set_password("SujanaPassword123!")
         sujana.save()
 
-        # Consent records
+        # Consent records (use static hashes since seeded records do not originate from an HTTP request)
         for p in created_policies:
             ConsentRecord.objects.get_or_create(
                 user=sujana,
@@ -255,6 +260,7 @@ class Command(BaseCommand):
                 "status": MembershipStatus.ACTIVE,
                 "start_date": now - timedelta(days=3),
                 "end_date": now + timedelta(days=25),
+                # Simulate a mid-cycle Basic plan where 1 consultation and 1 check-in have already been used.
                 "consultations_remaining": 0,  # 1 used
                 "checkins_remaining": 3,  # 1 used
             },
@@ -272,6 +278,7 @@ class Command(BaseCommand):
             is_booked=False,
         ).first()
 
+        # Claim the earliest open future slot and mark it booked before creating the appointment.
         if tomorrow_slot:
             tomorrow_slot.is_booked = True
             tomorrow_slot.save(update_fields=["is_booked"])

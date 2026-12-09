@@ -20,11 +20,13 @@ User = get_user_model()
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated DRF APIClient."""
     return APIClient()
 
 
 @pytest.fixture
 def test_user_with_data(db):
+    """Create a patient user populated with consents, skin profile, and a face photo."""
     user = User.objects.create_user(
         email="rasmi@example.com",
         password="Password123!",
@@ -61,6 +63,7 @@ def test_user_with_data(db):
 
 @pytest.mark.django_db
 def test_user_data_export(api_client, test_user_with_data):
+    """Verify data export returns account, profile, consent, and photo metadata."""
     api_client.force_authenticate(user=test_user_with_data)
     url = reverse("api_v1:me_export_direct")
 
@@ -77,6 +80,7 @@ def test_user_data_export(api_client, test_user_with_data):
 
 @pytest.mark.django_db
 def test_user_hard_deletion_removes_db_and_files(api_client, test_user_with_data):
+    """Verify hard deletion requires valid password and erases DB rows and media files."""
     api_client.force_authenticate(user=test_user_with_data)
     url = reverse("api_v1:me_direct")
 

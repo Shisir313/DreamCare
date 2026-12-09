@@ -9,16 +9,22 @@ from memberships.models import Membership
 
 
 class GatewayChoice(models.TextChoices):
+    """Supported Nepal payment gateway identifiers."""
+
     ESEWA = "esewa", "eSewa"
     KHALTI = "khalti", "Khalti"
 
 
 class OrderType(models.TextChoices):
+    """Billable order categories."""
+
     MEMBERSHIP = "membership", "Membership Subscription"
     CONSULTATION = "consultation", "Single Consultation Fee"
 
 
 class OrderStatus(models.TextChoices):
+    """Lifecycle states of a PaymentOrder."""
+
     PENDING = "pending", "Pending Payment"
     PAID = "paid", "Paid & Verified"
     FAILED = "failed", "Failed"
@@ -26,6 +32,8 @@ class OrderStatus(models.TextChoices):
 
 
 class AttemptStatus(models.TextChoices):
+    """Lifecycle states of an individual gateway PaymentAttempt."""
+
     INITIATED = "initiated", "Initiated with Gateway"
     SUCCESS = "success", "Successfully Verified"
     FAILED = "failed", "Verification Failed"
@@ -78,6 +86,7 @@ class PaymentOrder(CoreBaseModel):
 
     @property
     def amount_npr(self) -> float:
+        """Convert integer paisa amount to Nepali Rupees."""
         return self.amount_paisa / 100.0
 
 

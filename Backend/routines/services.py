@@ -209,7 +209,7 @@ def evaluate_rules_for_user(user) -> UserRoutine:
     user_skin_type = skin_profile.skin_type
     user_concerns = set(skin_profile.concerns or [])
 
-    # Score candidate rules
+    # Score candidate rules: skin type carries higher weight (+10) than each matching concern (+5).
     best_score = -1
     for rule in rules:
         score = 0
@@ -223,10 +223,11 @@ def evaluate_rules_for_user(user) -> UserRoutine:
             selected_rule = rule
 
     if not selected_rule:
+        # Cold-start safeguard: seed baseline rules if the table is empty or all rules are inactive.
         seed_default_recommendation_rules()
         selected_rule = RecommendationRule.objects.filter(is_active=True).first()
 
-    # 2. Deactivate existing routines for this user
+    # 2. Deactivate existing routines so each user has at most one active routine at a time
     UserRoutine.objects.filter(user=user, is_active=True).update(is_active=False)
 
     # 3. Create new routine
@@ -278,7 +279,7 @@ def calculate_and_set_hydration_goal(user, weight_kg: float | None = None) -> Hy
         else:
             weight_kg = 60.0  # Population average baseline fallback
 
-    # Compute target milliliters
+    # Compute target milliliters and enforce a 4-glass (1000 mL) clinical minimum floor.
     target_ml = round(weight_kg * 35)
     # 250ml per standard glass
     target_glasses = max(4, math.ceil(target_ml / 250))
@@ -339,6 +340,7 @@ def undo_last_water_intake(*, user, target_date=None) -> bool:
     if target_date is None:
         target_date = get_local_kathmandu_date()
 
+    # Lock the latest log row so rapid concurrent undo taps cannot double-decrement.
     with transaction.atomic():
         log = (
             WaterIntakeLog.objects.select_for_update()
@@ -349,6 +351,7 @@ def undo_last_water_intake(*, user, target_date=None) -> bool:
         if log is None:
             return False
 
+        # Decrement multi-glass entries by 1 glass; delete the row when reaching zero.
         if log.glasses > 1:
             log.glasses -= 1
             log.milliliters = max(0, log.milliliters - 250)
@@ -369,6 +372,7 @@ def get_daily_summary(user, target_date=None) -> dict:
         UserRoutine.objects.filter(user=user, is_active=True).prefetch_related("tasks").first()
     )
     if not active_routine:
+        # Lazily provision a default routine on first dashboard load.
         active_routine = evaluate_rules_for_user(user)
 
     tasks = list(active_routine.tasks.filter(is_active=True).order_by("period", "order"))

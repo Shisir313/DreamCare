@@ -53,6 +53,7 @@ class QuickActions extends StatelessWidget {
                       onTap: action.onTap,
                     )
                     .animate()
+                    // Stagger each button's entrance animation by 100ms.
                     .fadeIn(delay: (200 + (index * 100)).ms, duration: 400.ms)
                     .scale(
                       delay: (200 + (index * 100)).ms,
@@ -128,6 +129,7 @@ class _QuickActionButtonState extends State<_QuickActionButton>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // Shrink slightly and tilt icon on press for tactile feedback.
     return GestureDetector(
       onTapDown: (_) {
         setState(() => _isPressed = true);

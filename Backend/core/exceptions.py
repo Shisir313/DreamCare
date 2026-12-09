@@ -61,6 +61,7 @@ def custom_exception_handler(exc, context):
         code = "validation_error"
         message = "Validation failed for the submitted data."
         details = response.data
+    # Keep dict details on auth failures (e.g. SimpleJWT token error codes) while dropping plain string payloads.
     elif isinstance(exc, (exceptions.AuthenticationFailed, exceptions.NotAuthenticated)):
         code = "authentication_failed"
         message = "Authentication credentials were not provided or are invalid."
@@ -91,7 +92,7 @@ def custom_exception_handler(exc, context):
         message = str(exc.detail) if hasattr(exc, "detail") else "API error."
         details = response.data if isinstance(response.data, (dict, list)) else None
 
-    # Normalise details if it's just {"detail": "..."}
+    # Promote single-key {"detail": ...} payloads directly into `message` to avoid redundant nesting.
     if isinstance(details, dict) and "detail" in details and len(details) == 1:
         detail = details["detail"]
         if isinstance(detail, (list, tuple)):

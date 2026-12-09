@@ -3,12 +3,14 @@ import 'package:image_picker/image_picker.dart';
 
 import '../network/api_client.dart';
 
+/// Uploads a profile photo to `/auth/me/photo/` and returns the resulting URL.
 Future<String> uploadProfilePhoto({
   required ApiClient apiClient,
   required XFile image,
 }) async {
   var filename = image.name;
   final lowerName = filename.toLowerCase();
+  // Normalize Apple HEIC/HEIF extensions to .jpg so multipart upload validation accepts them.
   if (lowerName.endsWith('.heic') || lowerName.endsWith('.heif')) {
     final dot = filename.lastIndexOf('.');
     final base = dot > 0 ? filename.substring(0, dot) : 'profile_photo';
@@ -30,6 +32,7 @@ Future<String> uploadProfilePhoto({
     }
     return photoUrl;
   } on DioException catch (e) {
+    // Unwrap structured API validation errors (`error.details` or `error.message`).
     final data = e.response?.data;
     if (data is Map && data['error'] is Map) {
       final err = data['error'] as Map;

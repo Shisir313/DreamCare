@@ -1,4 +1,6 @@
+/// Uploaded skin progress photo metadata and signed download URL.
 class ProgressPhoto {
+  /// Creates a [ProgressPhoto].
   const ProgressPhoto({
     required this.id,
     required this.angle,
@@ -8,13 +10,25 @@ class ProgressPhoto {
     required this.createdAt,
   });
 
+  /// Unique server identifier for the photo.
   final String id;
+
+  /// Capture angle (e.g. `front`, `left`, `right`).
   final String angle;
+
+  /// File size in bytes.
   final int fileSize;
+
+  /// MIME type of the uploaded image.
   final String contentType;
+
+  /// Time-limited signed URL for rendering the image.
   final String signedUrl;
+
+  /// Timestamp when the photo was uploaded.
   final DateTime createdAt;
 
+  /// Parses a [ProgressPhoto] from a backend JSON payload.
   factory ProgressPhoto.fromJson(Map<String, dynamic> json) {
     final size = json['file_size'];
     return ProgressPhoto(
@@ -27,6 +41,7 @@ class ProgressPhoto {
     );
   }
 
+  /// Relative or formatted upload date label for display in the photo grid.
   String get dateText {
     final now = DateTime.now();
     final diff = now.difference(createdAt).inDays;
@@ -38,6 +53,7 @@ class ProgressPhoto {
     return '${createdAt.day}/${createdAt.month}/${createdAt.year}';
   }
 
+  /// Human-readable file size formatted in KB or MB.
   String get fileSizeText {
     if (fileSize < 1024 * 1024) return '${(fileSize / 1024).ceil()} KB';
     return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
